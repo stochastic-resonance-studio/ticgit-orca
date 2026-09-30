@@ -31,6 +31,11 @@
           "scope": "machine",
           "markdownDescription": "Path to the `ti` executable. Leave empty to find `ti` on your `PATH` or in common install locations such as `~/.cargo/bin`. Can only be set in user settings, never by a workspace."
         },
+        "ticgit.watchGitMeta": {
+          "type": "boolean",
+          "default": true,
+          "description": "Watch git-meta: refresh the ticket view automatically when ticket data in the repository changes (for example `ti` run in a terminal, or a pull). Turn off to avoid file-watcher load on huge repositories; the view still refreshes when it regains focus. Applies immediately."
+        },
         "ticgit.defaultView": {
           "type": "string",
           "enum": [

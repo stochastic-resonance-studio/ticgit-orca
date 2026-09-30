@@ -29,11 +29,16 @@ export interface HostEnv {
   config: {
     /** The user's `ticgit.binaryPath`; empty when unset. Never a workspace value. */
     binaryPath(): string;
-    /** Raw `ticgit.*` UI settings by bare key (`blockedDragPolicy`, ...); unvalidated, unset keys absent. */
+    /** Raw `ticgit.*` settings by bare key (`blockedDragPolicy`, `watchGitMeta`, ...); unvalidated, unset keys absent. */
     ui(): Readonly<Record<string, unknown>>;
     /** Fires when any `ticgit.*` setting changes. */
     onDidChange(listener: () => void): { dispose(): void };
   };
+  /**
+   * Watch a git dir for changes to it and to `refs/meta` under it (one VS Code file-system
+   * watcher); `onEvent` fires for every create, change or delete. Dispose to stop watching.
+   */
+  watchGitDir(dir: string, onEvent: () => void): { dispose(): void };
   notifications: Notifications;
   system: SystemProbe;
   /** Reveal a setting (by id, e.g. `git.enabled`) in the Settings UI. */

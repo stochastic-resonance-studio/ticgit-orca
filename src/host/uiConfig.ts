@@ -35,3 +35,6 @@ export function resolveUiConfig(raw: Readonly<Record<string, unknown>>): UiConfi
 }
 
 export const configMessage = (config: UiConfig) => ({ command: "config", config });
+
+/** `ticgit.watchGitMeta` (ticket `e05235`): live refresh from file events; anything but `false` means on. */
+export const resolveWatchGitMeta = (raw: Readonly<Record<string, unknown>>): boolean => raw.watchGitMeta !== false;

@@ -53,6 +53,13 @@ export function attachBridge(
     else onWork(fetchDetail());
   });
 
+  // Focus fallback (ticket `e05235`): reload when the view regains focus, so it stays
+  // current even if the file watcher is off or failed. A load already running covers it.
+  const refreshOnFocus = () => {
+    if (!service.state.loading) onWork(service.refresh());
+  };
+  const visibility = webview.onDidChangeVisibility?.((visible) => visible && refreshOnFocus());
+
   const inbound = webview.onDidReceiveMessage((raw) => {
     const msg = raw as { command?: unknown; root?: unknown; id?: unknown; value?: unknown } | null;
     const id = typeof msg?.id === "string" ? msg.id.trim() : "";
@@ -68,6 +75,9 @@ export function attachBridge(
         break;
       case "refresh":
         onWork(service.refresh());
+        break;
+      case "focus": // the page regained focus (bridge.js)
+        refreshOnFocus();
         break;
       case "show": // open (or switch) the drawer; it then follows every reload
         if (typeof msg?.id === "string" && msg.id !== "") {
@@ -169,6 +179,7 @@ export function attachBridge(
       changes.dispose();
       configChanges.dispose();
       inbound.dispose();
+      visibility?.dispose();
     },
   };
 }

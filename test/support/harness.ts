@@ -46,6 +46,7 @@ export function createHarness(opts: HarnessOptions) {
   let outputShown = 0;
   const trust = createFakeTrust(opts.trusted ?? true);
   let trustManagerOpened = 0;
+  const watchers: Array<{ dir: string; disposed: boolean; fire: () => void }> = [];
   const executables = opts.executables ?? [DEFAULT_TI];
   let settings: Record<string, unknown> = { ...opts.settings };
   const settingListeners = new Set<() => void>();
@@ -71,6 +72,11 @@ export function createHarness(opts: HarnessOptions) {
         return { dispose: () => void settingListeners.delete(l) };
       },
     },
+    watchGitDir: (dir, onEvent) => {
+      const watcher = { dir, disposed: false, fire: onEvent };
+      watchers.push(watcher);
+      return { dispose: () => void (watcher.disposed = true) };
+    },
     system: {
       pathDirs: () => opts.pathDirs ?? [DEFAULT_BIN_DIR],
       home: () => opts.home ?? "/home/user",
@@ -82,7 +88,12 @@ export function createHarness(opts: HarnessOptions) {
 
   const posted: any[] = [];
   const listeners: Array<(msg: unknown) => void> = [];
+  const visibilityListeners: Array<(visible: boolean) => void> = [];
   const webview: WebviewPort = {
+    onDidChangeVisibility: (l) => {
+      visibilityListeners.push(l);
+      return { dispose: () => visibilityListeners.splice(visibilityListeners.indexOf(l), 1) };
+    },
     postMessage: (msg) => {
       posted.push(msg);
       return Promise.resolve(true);
@@ -129,6 +140,26 @@ export function createHarness(opts: HarnessOptions) {
       closeRepository: git.close,
       setEnabled: git.setEnabled,
     },
+    /** The file-system watchers the host asked VS Code for, as the fake saw them. */
+    watchers: {
+      /** Git dirs currently watched (created and not yet disposed), in creation order. */
+      active: () => watchers.filter((w) => !w.disposed).map((w) => w.dir),
+      /** Every git dir a watcher was ever created on, in order. */
+      created: () => watchers.map((w) => w.dir),
+      /** A file event under `dir`, as VS Code would deliver it (throws when nothing watches it). */
+      fire(dir: string) {
+        const w = watchers.find((x) => x.dir === dir && !x.disposed);
+        if (!w) throw new Error(`no active watcher on ${dir}`);
+        w.fire();
+      },
+    },
+    /** The view is shown or hidden (sidebar switch, tab change), then async work settles. */
+    async setVisible(visible: boolean) {
+      visibilityListeners.forEach((l) => l(visible));
+      await host.idle();
+    },
+    /** The extension shuts down. */
+    dispose: () => host.dispose(),
     /** The page goes away (view disposed): the host stops talking to it. */
     detach: () => attached.dispose(),
     /** Let async work started outside a webview message (Git events) settle. */

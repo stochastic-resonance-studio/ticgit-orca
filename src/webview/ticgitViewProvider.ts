@@ -24,6 +24,11 @@ export class TicgitViewProvider implements vscode.WebviewViewProvider {
       scriptUris: [uri("ticgit.js"), uri("bridge.js")],
       body: readFileSync(vscode.Uri.joinPath(media, "ticgit.body.html").fsPath, "utf8"),
     });
-    view.onDidDispose(this.attach(view.webview).dispose);
+    const port: WebviewPort = {
+      postMessage: (message) => view.webview.postMessage(message),
+      onDidReceiveMessage: (listener) => view.webview.onDidReceiveMessage(listener),
+      onDidChangeVisibility: (listener) => view.onDidChangeVisibility(() => listener(view.visible)),
+    };
+    view.onDidDispose(this.attach(port).dispose);
   }
 }

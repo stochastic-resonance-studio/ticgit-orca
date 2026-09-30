@@ -2,6 +2,7 @@ import type { CommandRunner } from "../cli/commandRunner";
 import { locateBinary } from "../cli/binaryLocator";
 import { TicgitService } from "../service/ticgitService";
 import { attachBridge } from "./bridge";
+import { createGitMetaWatch } from "./gitMetaWatch";
 import type { HostEnv } from "./hostEnv";
 import type { WebviewPort } from "./webviewPort";
 
@@ -28,6 +29,11 @@ export function createTicgitHost(deps: HostDeps) {
   // Trusting the workspace lifts the gate: load what was withheld.
   const trustWatch = deps.env.trust.onDidGrant(() => void pending.push(service.refresh()));
 
+  // Live refresh: watchers follow the resolved Roots and the "Watch git-meta" setting.
+  const watch = createGitMetaWatch({ runner: deps.runner, env: deps.env, service, onWork: (p) => void pending.push(p) });
+  const stateWatch = service.onDidChange(watch.sync);
+  const settingWatch = deps.env.config.onDidChange(watch.sync);
+
   return {
     attach(webview: WebviewPort) {
       return attachBridge(
@@ -42,6 +48,9 @@ export function createTicgitHost(deps: HostDeps) {
     dispose() {
       gitWatch.dispose();
       trustWatch.dispose();
+      stateWatch.dispose();
+      settingWatch.dispose();
+      watch.dispose();
     },
     /** Resolves once all work started by webview messages has finished (tests). */
     async idle() {

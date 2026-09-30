@@ -30,6 +30,7 @@ export async function createVscodeHostEnv(context: vscode.ExtensionContext): Pro
     openSetting: (id) => void openSetting(id),
     notifications: createNotifications(context),
     config: createConfig(context),
+    watchGitDir: watchGitDir,
     system: createSystemProbe(),
   };
 }
@@ -62,7 +63,7 @@ function createWorkspaceTrust(context: vscode.ExtensionContext): WorkspaceTrust 
   return { trusted: () => vscode.workspace.isTrusted, onDidGrant: (listener) => granted.event(listener) };
 }
 
-const UI_SETTINGS = ["defaultView", "defaultListTree", "defaultGroupByEpic", "blockedDragPolicy", "showRelationshipBadges"];
+const UI_SETTINGS = ["watchGitMeta", "defaultView", "defaultListTree", "defaultGroupByEpic", "blockedDragPolicy", "showRelationshipBadges"];
 
 function createConfig(context: vscode.ExtensionContext): HostEnv["config"] {
   const changed = new vscode.EventEmitter<void>();
@@ -88,6 +89,16 @@ function createConfig(context: vscode.ExtensionContext): HostEnv["config"] {
 function userBinaryPath(): string {
   const setting = vscode.workspace.getConfiguration("ticgit").inspect<string>("binaryPath");
   return setting?.globalValue ?? setting?.defaultValue ?? "";
+}
+
+/**
+ * One VS Code file-system watcher on a git dir: its top-level files (HEAD, packed-refs,
+ * ...) and everything under `refs/meta`. VS Code watches folders outside the workspace
+ * (a worktree's or submodule's git dir) through a `RelativePattern` base.
+ */
+function watchGitDir(dir: string, onEvent: () => void): vscode.Disposable {
+  const watcher = vscode.workspace.createFileSystemWatcher(new vscode.RelativePattern(vscode.Uri.file(dir), "{*,refs/meta/**}"));
+  return vscode.Disposable.from(watcher, watcher.onDidCreate(onEvent), watcher.onDidChange(onEvent), watcher.onDidDelete(onEvent));
 }
 
 function createSystemProbe(): SystemProbe {

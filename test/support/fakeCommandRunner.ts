@@ -9,12 +9,13 @@ export interface Invocation {
 export type Reply = CommandResult | Error;
 
 /**
- * The read-only probes that ride along with every load: the saved-views listing
- * and the `git config user.email` lookup. Kept out of `invocations` so tests of
- * other behavior see only the list and write calls they assert on.
+ * The read-only probes that ride along with every load: the saved-views listing,
+ * the `git config user.email` lookup and the `git rev-parse` that locates a
+ * Root's git dir for the watcher. Kept out of `invocations` so tests of other
+ * behavior see only the list and write calls they assert on.
  */
 const isProbe = ({ exe, args }: Invocation): boolean =>
-  (exe === "git" && args[0] === "config") || (args.length === 1 && args[0] === "views");
+  (exe === "git" && (args[0] === "config" || args[0] === "rev-parse")) || (args.length === 1 && args[0] === "views");
 
 /** Scripted CommandRunner: records every invocation, answers from `script`. */
 export class FakeCommandRunner implements CommandRunner {
