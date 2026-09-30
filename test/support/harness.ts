@@ -20,6 +20,8 @@ export interface HarnessOptions {
   home?: string;
   /** Files that exist and are executable (default: `[DEFAULT_TI]`); tests may mutate it. */
   executables?: string[];
+  /** Raw values of the live-applied UI settings (`ticgit.<key>`), as the user typed them; unset = absent. */
+  settings?: Record<string, unknown>;
   /** What the user answers to a modal confirmation: true = accepts (default false = cancels). */
   confirmAnswer?: boolean;
   script: (inv: Invocation) => Reply;
@@ -45,6 +47,8 @@ export function createHarness(opts: HarnessOptions) {
   const trust = createFakeTrust(opts.trusted ?? true);
   let trustManagerOpened = 0;
   const executables = opts.executables ?? [DEFAULT_TI];
+  let settings: Record<string, unknown> = { ...opts.settings };
+  const settingListeners = new Set<() => void>();
   const env: HostEnv = {
     git,
     trust,
@@ -59,7 +63,14 @@ export function createHarness(opts: HarnessOptions) {
       log: (text) => void output.push(text),
       showOutput: () => void outputShown++,
     },
-    config: { binaryPath: () => opts.binaryPath ?? "" },
+    config: {
+      binaryPath: () => opts.binaryPath ?? "",
+      ui: () => settings,
+      onDidChange: (l) => {
+        settingListeners.add(l);
+        return { dispose: () => void settingListeners.delete(l) };
+      },
+    },
     system: {
       pathDirs: () => opts.pathDirs ?? [DEFAULT_BIN_DIR],
       home: () => opts.home ?? "/home/user",
@@ -81,7 +92,7 @@ export function createHarness(opts: HarnessOptions) {
       return { dispose: () => listeners.splice(listeners.indexOf(l), 1) };
     },
   };
-  host.attach(webview);
+  const attached = host.attach(webview);
 
   return {
     runner,
@@ -103,6 +114,13 @@ export function createHarness(opts: HarnessOptions) {
     outputShown: () => outputShown,
     /** How many times the page asked to open the Workspace Trust manager. */
     trustManagerOpened: () => trustManagerOpened,
+    /** Change `ticgit.*` settings the way the user would in the Settings UI (`undefined` resets one). */
+    changeSettings(change: Record<string, unknown>) {
+      settings = { ...settings, ...change };
+      settingListeners.forEach((l) => l());
+    },
+    /** The `config` messages posted to the page, in order. */
+    configMessages: () => posted.filter((m) => m.command === "config").map((m) => m.config),
     /** Drive the fake workspace trust the way VS Code would. */
     trust: { grant: trust.grant },
     /** Drive the fake Git extension the way VS Code would. */
@@ -111,6 +129,8 @@ export function createHarness(opts: HarnessOptions) {
       closeRepository: git.close,
       setEnabled: git.setEnabled,
     },
+    /** The page goes away (view disposed): the host stops talking to it. */
+    detach: () => attached.dispose(),
     /** Let async work started outside a webview message (Git events) settle. */
     idle: () => host.idle(),
     /** Deliver a message as if the webview page posted it, then let async work settle. */

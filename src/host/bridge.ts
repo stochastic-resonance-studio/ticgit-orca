@@ -1,6 +1,8 @@
 import type { TicgitClient } from "../cli/ticgitClient";
 import type { TicgitService } from "../service/ticgitService";
 import type { WebviewPort } from "./webviewPort";
+import type { HostEnv } from "./hostEnv";
+import { configMessage, resolveUiConfig } from "./uiConfig";
 import { detailMessage, stateMessage } from "./wireState";
 
 /**
@@ -13,6 +15,7 @@ export function attachBridge(
   onWork: (p: Promise<unknown>) => void,
   openSetting: (id: string) => void,
   manageTrust: () => void,
+  settings: HostEnv["config"],
 ) {
   // The open drawer: which Ticket in which Root, plus a sequence number so a
   // slow `show` never overwrites a newer one (or lands after the drawer closed).
@@ -26,6 +29,17 @@ export function attachBridge(
     const ticket = await service.show(drawer.id);
     if (mine === seq && drawer !== null) void webview.postMessage(detailMessage(ticket));
   };
+
+  // UI settings (ticket `c07bc3`): pushed on boot and whenever the effective values change.
+  let sentConfig: string | null = null;
+  const pushConfig = () => {
+    const config = resolveUiConfig(settings.ui());
+    const key = JSON.stringify(config);
+    if (key === sentConfig) return;
+    sentConfig = key;
+    void webview.postMessage(configMessage(config));
+  };
+  const configChanges = settings.onDidChange(pushConfig);
 
   const push = () => void webview.postMessage(stateMessage(service.state));
   const changes = service.onDidChange(() => {
@@ -46,7 +60,9 @@ export function attachBridge(
     const command = msg?.command;
     const fields = msg as Record<string, unknown> | null;
     switch (command) {
-      case "ready": // page booted: deliver initial state now, then load
+      case "ready": // page booted: deliver settings and initial state now, then load
+        sentConfig = null;
+        pushConfig();
         push();
         onWork(service.refresh());
         break;
@@ -151,6 +167,7 @@ export function attachBridge(
   return {
     dispose() {
       changes.dispose();
+      configChanges.dispose();
       inbound.dispose();
     },
   };

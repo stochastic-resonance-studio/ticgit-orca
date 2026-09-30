@@ -29,6 +29,10 @@ export interface HostEnv {
   config: {
     /** The user's `ticgit.binaryPath`; empty when unset. Never a workspace value. */
     binaryPath(): string;
+    /** Raw `ticgit.*` UI settings by bare key (`blockedDragPolicy`, ...); unvalidated, unset keys absent. */
+    ui(): Readonly<Record<string, unknown>>;
+    /** Fires when any `ticgit.*` setting changes. */
+    onDidChange(listener: () => void): { dispose(): void };
   };
   notifications: Notifications;
   system: SystemProbe;

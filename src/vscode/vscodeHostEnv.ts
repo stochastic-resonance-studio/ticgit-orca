@@ -29,7 +29,7 @@ export async function createVscodeHostEnv(context: vscode.ExtensionContext): Pro
     manageTrust: () => void vscode.commands.executeCommand("workbench.trust.manage"),
     openSetting: (id) => void openSetting(id),
     notifications: createNotifications(context),
-    config: { binaryPath: userBinaryPath },
+    config: createConfig(context),
     system: createSystemProbe(),
   };
 }
@@ -60,6 +60,24 @@ function createWorkspaceTrust(context: vscode.ExtensionContext): WorkspaceTrust 
   const granted = new vscode.EventEmitter<void>();
   context.subscriptions.push(granted, vscode.workspace.onDidGrantWorkspaceTrust(() => granted.fire()));
   return { trusted: () => vscode.workspace.isTrusted, onDidGrant: (listener) => granted.event(listener) };
+}
+
+const UI_SETTINGS = ["defaultView", "defaultListTree", "defaultGroupByEpic", "blockedDragPolicy", "showRelationshipBadges"];
+
+function createConfig(context: vscode.ExtensionContext): HostEnv["config"] {
+  const changed = new vscode.EventEmitter<void>();
+  context.subscriptions.push(
+    changed,
+    vscode.workspace.onDidChangeConfiguration((e) => e.affectsConfiguration("ticgit") && changed.fire()),
+  );
+  return {
+    binaryPath: userBinaryPath,
+    ui() {
+      const cfg = vscode.workspace.getConfiguration("ticgit");
+      return Object.fromEntries(UI_SETTINGS.map((key) => [key, cfg.get(key)]));
+    },
+    onDidChange: (listener) => changed.event(listener),
+  };
 }
 
 /**

@@ -86,7 +86,9 @@
   function statusOf(t) { return t.status === 'open' || t.status === 'closed' ? t.status : 'unknown'; }
 
   // --- relationship badges (sub-issues / dependencies) ---
-  var cfg = window.__ticgitConfig || { blockedDragPolicy: 'WARN', defaultListTree: true, defaultGroupByEpic: false, showRelationshipBadges: true };
+  // The host pushes the settings as a `config` message (before the first state,
+  // and again on every change); until then, the JetBrains defaults.
+  var cfg = { defaultView: 'list', blockedDragPolicy: 'WARN', defaultListTree: true, defaultGroupByEpic: false, showRelationshipBadges: true };
   // Tree UI state lives on `state` (not a local) so it survives renderList's
   // full innerHTML rebuild on every render. Initialized once here.
   if (state.collapsed === undefined) state.collapsed = {};
@@ -1360,9 +1362,23 @@
   }
 
   window.__ticgitRender = function (initial) { setState(initial || {}); };
+  // Apply a pushed config live. A `default*` setting resets the matching mode
+  // only when its own value changed (or on first receipt), so an unrelated
+  // change never undoes a mode the user toggled by hand.
+  var cfgSeen = false;
+  function applyConfig(next) {
+    var prev = cfg;
+    cfg = next;
+    if (!cfgSeen || next.defaultView !== prev.defaultView) view.mode = next.defaultView === 'board' ? 'board' : 'list';
+    if (!cfgSeen || next.defaultListTree !== prev.defaultListTree) state.listMode = next.defaultListTree ? 'tree' : 'flat';
+    if (!cfgSeen || next.defaultGroupByEpic !== prev.defaultGroupByEpic) state.boardMode = next.defaultGroupByEpic ? 'epic' : 'columns';
+    cfgSeen = true;
+    render();
+  }
   window.addEventListener('message', function (e) {
     var m = e.data; if (!m) return;
-    if (m.command === 'state') setState(m.state || {});
+    if (m.command === 'config') applyConfig(m.config || {});
+    else if (m.command === 'state') setState(m.state || {});
     else if (m.command === 'detail') {
       state.detailTicket = m.ticket || null;
       if (view.mode === 'board') {

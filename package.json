@@ -30,6 +30,49 @@
           "default": "",
           "scope": "machine",
           "markdownDescription": "Path to the `ti` executable. Leave empty to find `ti` on your `PATH` or in common install locations such as `~/.cargo/bin`. Can only be set in user settings, never by a workspace."
+        },
+        "ticgit.defaultView": {
+          "type": "string",
+          "enum": [
+            "list",
+            "board"
+          ],
+          "enumDescriptions": [
+            "Open the ticket list.",
+            "Open the kanban board."
+          ],
+          "default": "list",
+          "markdownDescription": "Whether the TicGit view shows the ticket list or the kanban board. Applies immediately to open views."
+        },
+        "ticgit.defaultListTree": {
+          "type": "boolean",
+          "default": true,
+          "description": "Show the ticket list as a folding sub-issue tree (otherwise flat). Applies immediately to open views."
+        },
+        "ticgit.defaultGroupByEpic": {
+          "type": "boolean",
+          "default": false,
+          "description": "Group the kanban board by epic, as swimlanes per parent ticket. Applies immediately to open views."
+        },
+        "ticgit.blockedDragPolicy": {
+          "type": "string",
+          "enum": [
+            "WARN",
+            "ALLOW",
+            "BLOCK"
+          ],
+          "enumDescriptions": [
+            "Ask for confirmation, then move the card.",
+            "Move the card without asking.",
+            "Refuse to move the card."
+          ],
+          "default": "WARN",
+          "markdownDescription": "What happens when you move a blocked ticket (one with an open dependency) on the board."
+        },
+        "ticgit.showRelationshipBadges": {
+          "type": "boolean",
+          "default": true,
+          "description": "Show sub-issue progress and blocked badges on list rows and board cards."
         }
       }
     },

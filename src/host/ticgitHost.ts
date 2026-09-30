@@ -36,6 +36,7 @@ export function createTicgitHost(deps: HostDeps) {
         (p) => pending.push(p),
         (id) => deps.env.openSetting(id),
         () => deps.env.manageTrust(),
+        deps.env.config,
       );
     },
     dispose() {
