@@ -134,12 +134,28 @@ export class TicgitClient {
   }
 
   /**
-   * Adds and/or removes tags. `ti tag` refuses tags to add and `--remove` in one call, so a change
-   * doing both runs two: adds first, then the removal (comma-separated, as `--remove` takes one value).
+   * Adds and/or removes tags. `ti tag` refuses tags to add and `--remove` in one call (checked
+   * against ti 0.3.1; its options are only `--remove` and the tags), so a change doing both cannot
+   * be one atomic call and runs two: adds first, then the removal (comma-separated, as `--remove`
+   * takes one value). Adds go first so a failure between the two leaves a superset of the intended
+   * tags rather than losing one. If the removal fails after the additions were applied, the error
+   * says the update was partial; the caller reloads, so the UI shows the true tags.
    */
   async tag(id: string, add: string[], remove: string[]): Promise<void> {
     if (add.length) await this.exec(["tag", "--ticket", id, ...add]);
-    if (remove.length) await this.exec(["tag", "--ticket", id, "--remove", remove.join(",")]);
+    if (!remove.length) return;
+    try {
+      await this.exec(["tag", "--ticket", id, "--remove", remove.join(",")]);
+    } catch (e) {
+      if (add.length && e instanceof TicgitException) {
+        throw new TicgitException(
+          e.result,
+          `Tags were only partly updated: added ${add.join(", ")}, but removing ${remove.join(", ")} failed. ${e.message}`,
+          e.args,
+        );
+      }
+      throw e;
+    }
   }
 
   /**

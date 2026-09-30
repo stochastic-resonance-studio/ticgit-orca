@@ -215,6 +215,57 @@ describe("batched edit through the webview bridge", () => {
     expect(h.lastState().loading).toBe(false);
   });
 
+  describe("tag changes (real `ti tag` cannot add and remove in one call)", () => {
+    const tagsOnly = { command: "editBatch", id: ID, tagsAdd: "bug,ui", tagsRemove: "old,stale" };
+
+    it("says so when the removal fails after the additions were applied, and refreshes to the true state", async () => {
+      const h = createHarness({
+        script: tiScript([], (inv) => (inv.args.includes("--remove") ? fail("Error: boom") : ok(""))),
+      });
+      await h.send({ command: "show", id: ID });
+
+      await h.send(tagsOnly);
+
+      expect(argvs(h).map((a) => a.join(" "))).toEqual([
+        `show ${ID} --json`,
+        `tag --ticket ${ID} bug ui`,
+        `tag --ticket ${ID} --remove old,stale`,
+        "list --all --subissues --json",
+        `show ${ID} --json`,
+      ]);
+      expect(h.notifications()).toHaveLength(1);
+      expect(h.notifications()[0]).toMatchObject({ level: "error", buttons: ["Open Output"] });
+      const message = h.notifications()[0]!.message;
+      expect(message).toMatch(/partly updated/i);
+      expect(message).toContain("bug, ui");
+      expect(message).toContain("old, stale");
+      expect(h.lastState()).toMatchObject({ loading: false });
+      expect(h.lastState().tickets).toHaveLength(2);
+      expect(h.output()).toContain("boom");
+    });
+
+    it("runs no removal, and reports no partial update, when the additions fail", async () => {
+      const h = createHarness({
+        script: tiScript([], (inv) => (inv.args[0] === "tag" ? fail("Error: boom") : ok(""))),
+      });
+
+      await h.send(tagsOnly);
+
+      expect(writes(h).map((i) => i.args)).toEqual([["tag", "--ticket", ID, "bug", "ui"]]);
+      expect(argvs(h).at(-1)).toEqual(["list", "--all", "--subissues", "--json"]);
+      expect(h.notifications()).toHaveLength(1);
+      expect(h.notifications()[0]!.message).not.toMatch(/partly/i);
+    });
+
+    it("does not call a removal-only failure partial", async () => {
+      const h = createHarness({ script: tiScript([], () => fail("Error: boom")) });
+
+      await h.send({ command: "editBatch", id: ID, tagsRemove: "old" });
+
+      expect(h.notifications()[0]!.message).not.toMatch(/partly/i);
+    });
+  });
+
   it("refreshes the open drawer after the edit", async () => {
     const h = createHarness({ script: tiScript() });
     await h.send({ command: "show", id: ID });
