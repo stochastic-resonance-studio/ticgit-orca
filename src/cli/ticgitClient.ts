@@ -26,12 +26,34 @@ export class TicgitClient {
     return parseTicketJson(res.stdout);
   }
 
+  async setState(id: string, state: string): Promise<void> {
+    await this.exec(["state", state, "--ticket", id]);
+  }
+
+  /** Assigns `email`, or clears the assignee when it is null. */
+  async assign(id: string, email: string | null): Promise<void> {
+    await this.exec(email === null ? ["assign", "--clear", "--ticket", id] : ["assign", email, "--ticket", id]);
+  }
+
+  async setPoints(id: string, points: string): Promise<void> {
+    await this.exec(["points", points, "--ticket", id]);
+  }
+
+  async comment(id: string, text: string): Promise<void> {
+    // `--` so a comment starting with "-" is a body, not an option.
+    await this.exec(["comment", "--ticket", id, "--", text]);
+  }
+
+  async checkout(id: string): Promise<void> {
+    await this.exec(["checkout", id]);
+  }
+
   /** Run `ti <args>` in the root; throw TicgitException on nonzero exit. */
   private async exec(args: string[]): Promise<CommandResult> {
     const res = await this.runner.run(this.binary(), args, this.root);
     if (res.exitCode !== 0) {
       const msg = res.stderr.trim() || res.stdout.trim() || `ti ${args.join(" ")} failed (exit ${res.exitCode})`;
-      throw new TicgitException(res, msg);
+      throw new TicgitException(res, msg, args);
     }
     return res;
   }

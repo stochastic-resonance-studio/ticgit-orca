@@ -2,6 +2,8 @@ import type { CommandRunner } from "../cli/commandRunner";
 import { TicgitClient } from "../cli/ticgitClient";
 import { TicgitException } from "../cli/ticgitException";
 import type { Ticket } from "../cli/types";
+import { messageText, successText, writeErrorText, type Message } from "./messages";
+import type { NotificationAction, NotificationLevel, Notifications } from "./notifications";
 import { initialState, reduce, type Action, type TicgitState } from "./state";
 
 export interface ServiceDeps {
@@ -14,6 +16,9 @@ export interface ServiceDeps {
   gitEnabled: () => boolean;
   /** The Roots Git currently reports, in order. */
   roots: () => readonly string[];
+  notifications: Notifications;
+  /** Reveal a setting (by id) in the Settings UI. */
+  openSetting: (id: string) => void;
 }
 
 /** Owns the state object: swaps it on change and publishes to listeners. */
@@ -54,6 +59,56 @@ export class TicgitService {
     } catch {
       return null;
     }
+  }
+
+  /**
+   * Runs one write against the active Root, reports the outcome natively, then
+   * reloads so the view always shows what `ti` says (on success, on failure and
+   * after a partly applied batch). Queued behind any load or write in flight.
+   * `label` names the operation for its success message.
+   */
+  mutate(label: string | undefined, op: (client: TicgitClient) => Promise<void>): Promise<void> {
+    this.inflight = this.inflight.then(async () => {
+      if (!this.deps.trusted()) return;
+      const root = this.resolveRoots().activeRoot;
+      if (root === null) return;
+      const binary = this.deps.binary();
+      if (binary === null) return this.report("warning", missingBinary, [this.settingsAction()]);
+      try {
+        await op(new TicgitClient(this.deps.runner, () => binary, root));
+      } catch (e) {
+        this.reportFailure(e);
+        await this.load();
+        return;
+      }
+      const done = successText(label);
+      if (done) this.report("info", done);
+      await this.load();
+    });
+    return this.inflight;
+  }
+
+  private reportFailure(e: unknown): void {
+    if (isSpawnMissing(e)) return this.report("warning", missingBinary, [this.settingsAction()]);
+    const outputAction: NotificationAction = { label: "Open Output", run: () => this.deps.notifications.showOutput() };
+    if (e instanceof TicgitException) {
+      const { args, result } = e;
+      this.deps.notifications.log(`ti ${args.join(" ")} failed (exit ${result.exitCode})\n${result.stderr || result.stdout}\n`);
+      const friendly = writeErrorText(e.message);
+      if (friendly) return this.report("warning", friendly, [outputAction]);
+      return this.report("error", { title: "Command didn't complete", body: e.message }, [outputAction]);
+    }
+    const text = e instanceof Error ? e.message : String(e);
+    this.deps.notifications.log(`${text}\n`);
+    this.report("error", { title: "Unexpected error", body: text }, [outputAction]);
+  }
+
+  private settingsAction(): NotificationAction {
+    return { label: "Open Settings", run: () => this.deps.openSetting("ticgit.binaryPath") };
+  }
+
+  private report(level: NotificationLevel, message: Message, actions: NotificationAction[] = []): void {
+    this.deps.notifications.show({ level, message: messageText(message), actions });
   }
 
   /** Switches the active Root to one Git reports, then reloads; unknown paths are ignored. */
@@ -120,6 +175,11 @@ export class TicgitService {
     this.listeners.forEach((l) => l());
   }
 }
+
+const missingBinary: Message = {
+  title: "`ti` not found",
+  body: "Install the ti CLI or set its path in the TicGit UI settings.",
+};
 
 const isSpawnMissing = (e: unknown): boolean => (e as { code?: unknown })?.code === "ENOENT";
 

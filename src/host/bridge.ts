@@ -39,7 +39,9 @@ export function attachBridge(
   });
 
   const inbound = webview.onDidReceiveMessage((raw) => {
-    const msg = raw as { command?: unknown; root?: unknown; id?: unknown } | null;
+    const msg = raw as { command?: unknown; root?: unknown; id?: unknown; value?: unknown } | null;
+    const id = typeof msg?.id === "string" ? msg.id.trim() : "";
+    const value = typeof msg?.value === "string" ? msg.value : "";
     const command = msg?.command;
     switch (command) {
       case "ready": // page booted: deliver initial state now, then load
@@ -54,6 +56,23 @@ export function attachBridge(
           drawer = { id: msg.id, root: service.state.activeRoot };
           onWork(fetchDetail());
         }
+        break;
+      // Single-field writes: each needs a ticket id; the value-carrying ones
+      // also need a non-blank value (assign's blank value clears the assignee).
+      case "setState":
+        if (id && value.trim()) onWork(service.mutate(undefined, (c) => c.setState(id, value.trim())));
+        break;
+      case "assign":
+        if (id) onWork(service.mutate(undefined, (c) => c.assign(id, value.trim() || null)));
+        break;
+      case "setPoints":
+        if (id && value.trim()) onWork(service.mutate(undefined, (c) => c.setPoints(id, value.trim())));
+        break;
+      case "comment":
+        if (id && value.trim()) onWork(service.mutate(undefined, (c) => c.comment(id, value)));
+        break;
+      case "checkout":
+        if (id) onWork(service.mutate("checkout", (c) => c.checkout(id)));
         break;
       case "closeDetail":
         drawer = null;

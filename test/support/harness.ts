@@ -1,5 +1,5 @@
 import { createTicgitHost } from "../../src/host/ticgitHost";
-import type { HostEnv } from "../../src/host/hostEnv";
+import type { HostEnv, NotificationAction, NotificationLevel } from "../../src/host/hostEnv";
 import type { WebviewPort } from "../../src/host/webviewPort";
 import { FakeCommandRunner, type Reply, type Invocation } from "./fakeCommandRunner";
 
@@ -36,6 +36,9 @@ export function createHarness(opts: HarnessOptions) {
   const runner = new FakeCommandRunner(opts.script);
   const git = createFakeGit(opts);
   const openedSettings: string[] = [];
+  const notifications: Array<{ level: NotificationLevel; message: string; actions: NotificationAction[] }> = [];
+  const output: string[] = [];
+  let outputShown = 0;
   const trust = createFakeTrust(opts.trusted ?? true);
   let trustManagerOpened = 0;
   const executables = opts.executables ?? [DEFAULT_TI];
@@ -44,6 +47,11 @@ export function createHarness(opts: HarnessOptions) {
     trust,
     openSetting: (id) => void openedSettings.push(id),
     manageTrust: () => void trustManagerOpened++,
+    notifications: {
+      show: (n) => void notifications.push(n),
+      log: (text) => void output.push(text),
+      showOutput: () => void outputShown++,
+    },
     config: { binaryPath: () => opts.binaryPath ?? "" },
     system: {
       pathDirs: () => opts.pathDirs ?? [DEFAULT_BIN_DIR],
@@ -72,6 +80,18 @@ export function createHarness(opts: HarnessOptions) {
     runner,
     posted,
     openedSettings,
+    /** Native notifications raised, in order, with the labels of their buttons. */
+    notifications: () => notifications.map((n) => ({ level: n.level, message: n.message, buttons: n.actions.map((a) => a.label) })),
+    /** Click a button on the `index`th notification, as the user would. */
+    clickButton(index: number, label: string) {
+      const action = notifications[index]?.actions.find((a) => a.label === label);
+      if (!action) throw new Error(`no "${label}" button on notification ${index}`);
+      action.run();
+    },
+    /** Everything written to the "TicGit" Output channel. */
+    output: () => output.join(""),
+    /** How many times the Output channel was revealed. */
+    outputShown: () => outputShown,
     /** How many times the page asked to open the Workspace Trust manager. */
     trustManagerOpened: () => trustManagerOpened,
     /** Drive the fake workspace trust the way VS Code would. */

@@ -1,4 +1,7 @@
 import type { SystemProbe } from "../cli/binaryLocator";
+import type { Notifications } from "../service/notifications";
+
+export type { NotificationAction, NotificationLevel, Notifications } from "../service/notifications";
 
 /** Roots as reported by the built-in `vscode.git` extension (ADR-0002). */
 export interface GitRoots {
@@ -27,6 +30,7 @@ export interface HostEnv {
     /** The user's `ticgit.binaryPath`; empty when unset. Never a workspace value. */
     binaryPath(): string;
   };
+  notifications: Notifications;
   system: SystemProbe;
   /** Reveal a setting (by id, e.g. `git.enabled`) in the Settings UI. */
   openSetting(id: string): void;

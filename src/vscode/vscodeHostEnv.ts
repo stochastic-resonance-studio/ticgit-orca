@@ -3,7 +3,7 @@ import { homedir } from "node:os";
 import { delimiter } from "node:path";
 import * as vscode from "vscode";
 import type { SystemProbe } from "../cli/binaryLocator";
-import type { GitRoots, HostEnv, WorkspaceTrust } from "../host/hostEnv";
+import type { GitRoots, HostEnv, Notifications, WorkspaceTrust } from "../host/hostEnv";
 
 // The slice of the built-in `vscode.git` extension API we consume (its
 // `git.d.ts` is not shipped as a package).
@@ -28,8 +28,29 @@ export async function createVscodeHostEnv(context: vscode.ExtensionContext): Pro
     trust: createWorkspaceTrust(context),
     manageTrust: () => void vscode.commands.executeCommand("workbench.trust.manage"),
     openSetting: (id) => void openSetting(id),
+    notifications: createNotifications(context),
     config: { binaryPath: userBinaryPath },
     system: createSystemProbe(),
+  };
+}
+
+/** Native messages with buttons; full `ti` stderr goes to the "TicGit" Output channel. */
+function createNotifications(context: vscode.ExtensionContext): Notifications {
+  const channel = vscode.window.createOutputChannel("TicGit");
+  context.subscriptions.push(channel);
+  const shower = {
+    info: (m: string, ...items: string[]) => vscode.window.showInformationMessage(m, ...items),
+    warning: (m: string, ...items: string[]) => vscode.window.showWarningMessage(m, ...items),
+    error: (m: string, ...items: string[]) => vscode.window.showErrorMessage(m, ...items),
+  };
+  return {
+    show({ level, message, actions }) {
+      void shower[level](message, ...actions.map((a) => a.label)).then((picked) =>
+        actions.find((a) => a.label === picked)?.run(),
+      );
+    },
+    log: (text) => channel.append(text),
+    showOutput: () => channel.show(true),
   };
 }
 
