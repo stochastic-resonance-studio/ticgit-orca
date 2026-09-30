@@ -8,15 +8,29 @@ export interface Invocation {
 
 export type Reply = CommandResult | Error;
 
+/**
+ * The read-only probes that ride along with every load: the saved-views listing
+ * and the `git config user.email` lookup. Kept out of `invocations` so tests of
+ * other behavior see only the list and write calls they assert on.
+ */
+const isProbe = ({ exe, args }: Invocation): boolean =>
+  (exe === "git" && args[0] === "config") || (args.length === 1 && args[0] === "views");
+
 /** Scripted CommandRunner: records every invocation, answers from `script`. */
 export class FakeCommandRunner implements CommandRunner {
-  readonly invocations: Invocation[] = [];
+  /** Every invocation, probes included, in order. */
+  readonly all: Invocation[] = [];
+
+  /** Every invocation except the ambient probes (see `isProbe`), in order. */
+  get invocations(): Invocation[] {
+    return this.all.filter((i) => !isProbe(i));
+  }
 
   constructor(private script: (inv: Invocation) => Reply) {}
 
   async run(exe: string, args: string[], cwd: string): Promise<CommandResult> {
     const inv = { exe, args, cwd };
-    this.invocations.push(inv);
+    this.all.push(inv);
     const reply = this.script(inv);
     if (reply instanceof Error) throw reply;
     return reply;

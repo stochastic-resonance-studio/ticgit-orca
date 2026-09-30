@@ -28,6 +28,16 @@ export function stateMessage(state: TicgitState) {
     command: "state",
     state: {
       tickets: state.tickets.map(wireTicket),
+      savedViews: state.savedViews.map((v) => ({
+        name: v.name,
+        status: v.status ?? "",
+        state: v.state ?? "",
+        tag: v.tag ?? "",
+        assigned: v.assigned ?? "",
+        order: v.order ?? "",
+        search: v.search ?? "",
+      })),
+      currentUser: state.currentUser,
       roots: state.roots,
       activeRoot: state.activeRoot ?? "",
       gitDisabled: state.gitDisabled,

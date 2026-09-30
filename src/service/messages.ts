@@ -32,6 +32,8 @@ export function writeErrorText(rawMessage: string): Message | null {
 export function successText(label: string | undefined): Message | null {
   if (label === "checkout")
     return { title: "Ticket checked out", body: "Later `ti` commands in a terminal now default to it." };
+  if (label === "saveView") return { title: "View saved", body: "Saved the current filters as a view." };
+  if (label === "deleteView") return { title: "View deleted", body: "Removed the saved view." };
   return null;
 }
 

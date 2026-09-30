@@ -3,6 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { CommandResult, CommandRunner } from "./commandRunner";
 import { TicgitException } from "./ticgitException";
+import { parseSavedViews, type SavedView } from "./savedViews";
 import { parseTicketJson, parseTicketList, type Ticket } from "./types";
 
 /**
@@ -22,6 +23,25 @@ export class TicgitClient {
     // `ti list` hides sub-issues by default; the webview needs them to nest the tree.
     const res = await this.exec(["list", "--all", "--subissues", "--json"]);
     return parseTicketList(res.stdout);
+  }
+
+  /** Saved filter views; `ti views` has no JSON mode, so its text listing is parsed. */
+  async views(): Promise<SavedView[]> {
+    const res = await this.exec(["views"]);
+    return parseSavedViews(res.stdout);
+  }
+
+  /**
+   * The Root's `git config user.email` (the Me filter), or "" when unset or
+   * unavailable. Never throws.
+   */
+  async userEmail(): Promise<string> {
+    try {
+      const res = await this.runner.run("git", ["config", "user.email"], this.root);
+      return res.exitCode === 0 ? res.stdout.trim() : "";
+    } catch {
+      return "";
+    }
   }
 
   async show(id: string): Promise<Ticket> {
@@ -62,6 +82,27 @@ export class TicgitClient {
   /** One `ti tag` call adding and/or removing tags. */
   async tag(id: string, add: string[], remove: string[]): Promise<void> {
     await this.exec(["tag", "--ticket", id, ...add, ...(remove.length ? ["--remove", ...remove] : [])]);
+  }
+
+  /**
+   * Saves a named view. `ti views save` records the filters of the last
+   * `ti list`, so first run a `ti list` carrying exactly these filters (no
+   * `--all`/`--json`, which would add dimensions to the view), then save.
+   */
+  async saveView(name: string, f: { status?: string; tag?: string; assigned?: string; order?: string }): Promise<void> {
+    await this.exec([
+      "list",
+      ...(f.status ? ["--status", f.status] : []),
+      ...(f.tag ? ["--tag", f.tag] : []),
+      ...(f.assigned ? ["--assigned", f.assigned] : []),
+      ...(f.order ? ["--order", f.order] : []),
+    ]);
+    // `--` so a name starting with "-" is a name, not an option.
+    await this.exec(["views", "save", "--", name]);
+  }
+
+  async deleteView(name: string): Promise<void> {
+    await this.exec(["views", "delete", "--", name]);
   }
 
   /** Creates a Ticket; title and description go through a temp file (title, blank line, description). */

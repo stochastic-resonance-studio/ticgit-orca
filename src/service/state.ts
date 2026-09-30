@@ -1,8 +1,12 @@
+import type { SavedView } from "../cli/savedViews";
 import type { Ticket } from "../cli/types";
 
 /** Immutable snapshot of what the webview renders. Replaced, never mutated. */
 export interface TicgitState {
   readonly tickets: readonly Ticket[];
+  readonly savedViews: readonly SavedView[];
+  /** `git config user.email` of the active Root, for the Me filter; "" when unknown. */
+  readonly currentUser: string;
   readonly roots: readonly string[];
   readonly activeRoot: string | null;
   /** The built-in Git extension is disabled or unavailable (ADR-0002). */
@@ -16,6 +20,8 @@ export interface TicgitState {
 
 export const initialState: TicgitState = {
   tickets: [],
+  savedViews: [],
+  currentUser: "",
   roots: [],
   activeRoot: null,
   gitDisabled: false,
@@ -35,29 +41,32 @@ export type Action =
   | ({ type: "rootsChanged" } & RootSelection)
   | ({ type: "loadStarted" } & RootSelection)
   | { type: "restricted" }
-  | { type: "loaded"; tickets: readonly Ticket[] }
+  | { type: "loaded"; tickets: readonly Ticket[]; savedViews: readonly SavedView[]; currentUser: string }
   | { type: "failed"; error: string; binaryMissing: boolean };
 
 export function reduce(state: TicgitState, action: Action): TicgitState {
   switch (action.type) {
     case "rootsChanged":
-      return { ...state, ...rootFields(action), ...(action.activeRoot === null ? { tickets: [] } : {}) };
+      return { ...state, ...rootFields(action), ...(action.activeRoot === null ? clearedRoot : {}) };
     case "loadStarted":
       // Another Root's Tickets must not linger while this one loads.
       return {
         ...state,
         ...rootFields(action),
-        tickets: action.activeRoot === state.activeRoot ? state.tickets : [],
+        ...(action.activeRoot === state.activeRoot ? {} : clearedRoot),
         loading: true,
       };
     case "restricted":
-      return state.untrusted ? state : { ...state, tickets: [], loading: false, error: "", binaryMissing: false, untrusted: true };
+      return state.untrusted ? state : { ...state, ...clearedRoot, loading: false, error: "", binaryMissing: false, untrusted: true };
     case "loaded":
-      return { ...state, tickets: action.tickets, loading: false, error: "", binaryMissing: false };
+      return { ...state, tickets: action.tickets, savedViews: action.savedViews, currentUser: action.currentUser, loading: false, error: "", binaryMissing: false };
     case "failed":
-      return { ...state, tickets: [], loading: false, error: action.error, binaryMissing: action.binaryMissing };
+      return { ...state, tickets: [], savedViews: [], loading: false, error: action.error, binaryMissing: action.binaryMissing };
   }
 }
+
+/** What belongs to one Root alone and must not linger when another loads. */
+const clearedRoot = { tickets: [], savedViews: [], currentUser: "" };
 
 const rootFields = (a: RootSelection) => ({
   roots: a.roots,

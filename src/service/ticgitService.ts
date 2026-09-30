@@ -27,6 +27,8 @@ export class TicgitService {
   private readonly listeners = new Set<() => void>();
   private inflight: Promise<void> = Promise.resolve();
   private selected: string | null = null;
+  /** `git config user.email` per Root, probed once (it rarely changes mid-session). */
+  private readonly userEmails = new Map<string, string>();
 
   constructor(private readonly deps: ServiceDeps) {}
 
@@ -161,8 +163,16 @@ export class TicgitService {
 
     this.dispatch({ type: "loadStarted", roots, activeRoot: root, gitDisabled });
     try {
-      const tickets = await new TicgitClient(this.deps.runner, () => binary, root).list();
-      this.dispatch({ type: "loaded", tickets });
+      const client = new TicgitClient(this.deps.runner, () => binary, root);
+      const tickets = await client.list();
+      // Saved views are a nice-to-have facet: their failure never fails the load.
+      const savedViews = await client.views().catch(() => []);
+      let currentUser = this.userEmails.get(root);
+      if (currentUser === undefined) {
+        currentUser = await client.userEmail();
+        this.userEmails.set(root, currentUser);
+      }
+      this.dispatch({ type: "loaded", tickets, savedViews, currentUser });
     } catch (e) {
       this.dispatch({ type: "failed", error: errorText(e), binaryMissing: isSpawnMissing(e) });
     }

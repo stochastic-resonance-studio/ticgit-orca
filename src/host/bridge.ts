@@ -95,6 +95,22 @@ export function attachBridge(
         if (op) onWork(service.mutate(undefined, op));
         break;
       }
+      case "saveView": {
+        // Only the dimensions `ti list` can round-trip; the page drops the rest.
+        const name = text(fields?.name).trim();
+        if (!name) break;
+        const filters = {
+          status: text(fields?.status).trim(),
+          tag: text(fields?.tag).trim(),
+          assigned: text(fields?.assigned).trim(),
+          order: text(fields?.order).trim(),
+        };
+        onWork(service.mutate("saveView", (c) => c.saveView(name, filters)));
+        break;
+      }
+      case "deleteView":
+        if (value.trim()) onWork(service.mutate("deleteView", (c) => c.deleteView(value.trim())));
+        break;
       case "closeDetail":
         drawer = null;
         seq++; // drop any fetch still in flight
