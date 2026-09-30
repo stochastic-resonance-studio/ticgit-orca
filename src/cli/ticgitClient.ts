@@ -93,6 +93,11 @@ export class TicgitClient {
     await this.exec(["state", state, "--ticket", id]);
   }
 
+  /** Resolve/close a ticket. `ti close` takes the id positionally (not `--ticket`). */
+  async close(id: string): Promise<void> {
+    await this.exec(["close", id]);
+  }
+
   /** Assigns `email`, or clears the assignee when it is null. */
   async assign(id: string, email: string | null): Promise<void> {
     await this.exec(setOrClear("assign", email, id));

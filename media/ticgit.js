@@ -1020,6 +1020,7 @@
           (t.assigned ? '<span class="who">' + esc(initials(t.assigned)) + '</span>'
                       : '<span class="who none">·</span>') +
           '<span class="pts">' + (t.points ? esc(t.points) : '–') + '</span>' +
+          (statusOf(t) === 'open' ? '<button type="button" class="kebab rowclose" data-act="close" aria-label="Close ticket" title="Close ticket">✓</button>' : '') +
           '<button type="button" class="kebab" data-act="kebab" aria-label="Relationship actions">⋮</button></span>';
       // renderList() rebuilds every row, so after selecting we re-focus the
       // freshly-created node for this ticket — otherwise a keyboard Enter drops
@@ -1066,6 +1067,10 @@
       var kebabBtn = li.querySelector('[data-act="kebab"]');
       if (kebabBtn) kebabBtn.onclick = function (e) {
         e.stopPropagation(); kebabMenu(kebabBtn, t);
+      };
+      var closeEl = li.querySelector('[data-act="close"]');
+      if (closeEl) closeEl.onclick = function (e) {
+        e.stopPropagation(); post({ command: 'close', id: t.id });
       };
       // Arm a possible drag-to-nest (Task 13). Left button only; bail for the
       // kebab/other [data-act] controls and the disclosure triangle so they
@@ -1169,9 +1174,13 @@
       '<div class="actions">' +
         '<button class="abtn btnEdit">Edit…</button>' +
         '<button class="abtn btnCheckout">Checkout</button>' +
+        // Close is a resolve action, only meaningful while the ticket is open.
+        (statusOf(t) === 'open' ? '<button class="abtn primary btnClose">Close</button>' : '') +
       '</div>';
     d.querySelector('.btnEdit').onclick = function () { hideDetailOverlay(); openEdit(t); };
     d.querySelector('.btnCheckout').onclick = function () { post({ command: 'checkout', id: t.id }); };
+    var closeBtn = d.querySelector('.btnClose');
+    if (closeBtn) closeBtn.onclick = function () { post({ command: 'close', id: t.id }); };
     var send = d.querySelector('.cmtSend');
     if (send) send.onclick = function () {
       var v = d.querySelector('.cmtBox').value.trim();

@@ -26,7 +26,7 @@ export function writeErrorText(rawMessage: string): Message | null {
 }
 
 /** The labelled operations: the writes whose outcome gets friendly text. Unlabelled writes (assign, state, ...) are plain. */
-export type OperationLabel = "checkout" | "sync" | "push" | "importGh" | "saveView" | "deleteView";
+export type OperationLabel = "close" | "checkout" | "sync" | "push" | "importGh" | "saveView" | "deleteView";
 
 /** What one labelled operation says: on success, and (optionally) when it fails in an operation-specific way. */
 interface OperationTexts {
@@ -36,6 +36,7 @@ interface OperationTexts {
 
 /** The one place a new labelled operation is described; the record type makes a missing entry a compile error. */
 const operations: Record<OperationLabel, OperationTexts> = {
+  close: { success: { title: "Ticket closed", body: "Ticket state was set to resolved." } },
   checkout: { success: { title: "Ticket checked out", body: "Later `ti` commands in a terminal now default to it." } },
   sync: { success: { title: "Sync complete", body: "Ticket metadata is in sync with the remote." } },
   push: { success: { title: "Push complete", body: "Local ticket changes were pushed to the remote." } },

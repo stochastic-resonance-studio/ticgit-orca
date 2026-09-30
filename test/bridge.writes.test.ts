@@ -27,6 +27,7 @@ describe("single-field writes through the webview bridge", () => {
     ["comment", { id: ID, value: "looking into it" }, ["comment", "--ticket", ID, "--", "looking into it"]],
     ["comment", { id: ID, value: "-1 on this" }, ["comment", "--ticket", ID, "--", "-1 on this"]],
     ["checkout", { id: ID }, ["checkout", ID]],
+    ["close", { id: ID }, ["close", ID]],
   ])("%s runs the exact ti invocation in the root", async (command, args, argv) => {
     const h = createHarness({ root: "/work/repo", script: tiScript() });
 
@@ -86,6 +87,29 @@ describe("single-field writes through the webview bridge", () => {
     ]);
   });
 
+  it("confirms a close with an info notification", async () => {
+    const h = createHarness({ script: tiScript() });
+
+    await h.send({ command: "close", id: ID });
+
+    expect(h.notifications()).toEqual([
+      { level: "info", message: "TicGit: Ticket closed. Ticket state was set to resolved.", buttons: [] },
+    ]);
+  });
+
+  it("refreshes the ticket list after close, and posts the reloaded state", async () => {
+    const h = createHarness({ script: tiScript() });
+
+    await h.send({ command: "close", id: ID });
+
+    expect(argvs(h)).toEqual([
+      ["close", ID],
+      ["list", "--all", "--subissues", "--json"],
+    ]);
+    expect(h.lastState().tickets.length).toBeGreaterThan(0);
+    expect(h.lastState().loading).toBe(false);
+  });
+
   it("writes run one after another, each followed by its own refresh", async () => {
     const h = createHarness({ script: tiScript() });
 
@@ -107,6 +131,9 @@ describe("single-field writes through the webview bridge", () => {
     await h.send({ command: "setPoints", id: ID });
     await h.send({ command: "comment", id: ID, value: "   " });
     await h.send({ command: "checkout" });
+    await h.send({ command: "close" });
+    await h.send({ command: "close", id: "" });
+    await h.send({ command: "close", id: "   " });
     await h.send({ command: "assign", value: "x" });
 
     expect(h.runner.invocations).toEqual([]);
@@ -136,6 +163,20 @@ describe("write failures through the webview bridge", () => {
     const h = createHarness({ script: tiScript(() => fail("Error: ticket prefix `zzzzzz` matches no ticket")) });
 
     await h.send({ command: "setState", id: "zzzzzz", value: "review" });
+
+    expect(h.notifications()).toEqual([
+      {
+        level: "warning",
+        message: "TicGit: Ticket not found. No ticket matches that id. It may have been removed; refresh and try again.",
+        buttons: ["Open Output"],
+      },
+    ]);
+  });
+
+  it("reports write failure notification for close", async () => {
+    const h = createHarness({ script: tiScript(() => fail("Error: ticket prefix `zzzzzz` matches no ticket")) });
+
+    await h.send({ command: "close", id: "zzzzzz" });
 
     expect(h.notifications()).toEqual([
       {

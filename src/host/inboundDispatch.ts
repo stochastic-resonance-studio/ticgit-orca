@@ -69,6 +69,9 @@ export function dispatchInbound(msg: InboundMessage, ctx: DispatchContext): void
     case "checkout":
       onWork(service.mutate("checkout", (c) => c.checkout(msg.id)));
       break;
+    case "close":
+      onWork(service.mutate("close", (c) => c.close(msg.id)));
+      break;
     case "setParent":
       onWork(service.mutate(undefined, (c) => c.setParent(msg.id, msg.parent)));
       break;
