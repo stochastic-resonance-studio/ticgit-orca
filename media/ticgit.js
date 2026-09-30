@@ -28,21 +28,26 @@
   // Remember focus before opening a transient surface so it can be restored on close.
   var restoreFocusTo = null;
 
+  // State is display-only here: the color of the chip, dot and board column
+  // (CONTEXT.md: State vs Status). Whether a Ticket is done is its Status, read
+  // through isDone() below; no State is hard-coded as "closed". The nine States
+  // are the ones `ti` accepts (`closed` is a Status, not a State).
   var STATE_META = {
-    'new':{c:'--s-new',x:false}, 'assigned':{c:'--s-new',x:false},
-    'in-progress':{c:'--s-prog',x:false}, 'blocked':{c:'--s-block',x:false},
-    'review':{c:'--s-review',x:false},
-    'resolved':{c:'--s-done',x:true}, 'closed':{c:'--s-done',x:true},
-    'wontfix':{c:'--s-wont',x:true}, 'duplicate':{c:'--s-wont',x:true}, 'invalid':{c:'--s-wont',x:true}
+    'new':{c:'--s-new'}, 'assigned':{c:'--s-new'},
+    'in-progress':{c:'--s-prog'}, 'blocked':{c:'--s-block'},
+    'review':{c:'--s-review'},
+    'resolved':{c:'--s-done'},
+    'wontfix':{c:'--s-wont'}, 'duplicate':{c:'--s-wont'}, 'invalid':{c:'--s-wont'}
   };
-  function meta(state) { return STATE_META[state] || {c:'--s-new', x:false}; }
+  function meta(state) { return STATE_META[state] || {c:'--s-new'}; }
   function chip(state) {
     if (!state) return '';
     return '<span class="chip" style="color:var(' + meta(state).c + ')">' + esc(state) + '</span>';
   }
-  function dot(state) {
-    var m = meta(state);
-    return '<i class="dot' + (m.x ? ' hollow' : '') + '" style="' + (m.x ? 'color:' : 'background:') + 'var(' + m.c + ')"></i>';
+  // A closed Ticket (by Status) gets the hollow dot; the color still follows its State.
+  function dot(t) {
+    var c = meta(t.state).c, done = isDone(t);
+    return '<i class="dot' + (done ? ' hollow' : '') + '" style="' + (done ? 'color:' : 'background:') + 'var(' + c + ')"></i>';
   }
   function initials(email) {
     if (!email) return '';
@@ -84,6 +89,8 @@
   // else, e.g. an older `ti` that omits it, is 'unknown' and matches neither
   // the Open nor the Closed filter.
   function statusOf(t) { return t.status === 'open' || t.status === 'closed' ? t.status : 'unknown'; }
+  // Done means Status 'closed' as `ti` reports it. 'unknown' (Status absent) is not done.
+  function isDone(t) { return !!t && statusOf(t) === 'closed'; }
 
   // --- relationship badges (sub-issues / dependencies) ---
   // The host pushes the settings as a `config` message (before the first state,
@@ -101,7 +108,7 @@
   function indexById(list) { var m = {}; (list || []).forEach(function (t) { m[t.id] = t; }); return m; }
 
   // A ticket is 'blocked' when a KNOWN blocker (present in byId) is not yet
-  // done (meta(...).x reuses the same done/closed flag as statusOf/dot/chip);
+  // done (isDone: the Ticket's Status is 'closed');
   // 'depends' when it has blockers that are done or not in the loaded set;
   // 'clear' when dependsOn is empty.
   function blockedState(t, byId) {
@@ -109,7 +116,7 @@
     if (!deps.length) return 'clear';
     for (var i = 0; i < deps.length; i++) {
       var b = byId[deps[i]];
-      if (b && !meta(b.state).x) return 'blocked';
+      if (b && !isDone(b)) return 'blocked';
     }
     return 'depends';
   }
@@ -136,7 +143,7 @@
       // operation) drops out of total AND done together rather than inflating the
       // denominator into a misleading e.g. 0/3.
       var loaded = kids.map(function (id) { return byId[id]; }).filter(Boolean);
-      var done = loaded.reduce(function (n, c) { return n + (meta(c.state).x ? 1 : 0); }, 0);
+      var done = loaded.reduce(function (n, c) { return n + (isDone(c) ? 1 : 0); }, 0);
       out += '<span class="relbadge sub" role="button" tabindex="0" title="Drill down to sub-issues" data-act="subtree" data-sub="' + esc(t.id) + '">' + SVG_SUB + ' ' + done + '/' + loaded.length + '</span>';
     }
     if (t.parent) {
@@ -229,19 +236,24 @@
     { key: 'prog',   label: 'In Progress', states: ['in-progress'],                                  drop: 'in-progress', token: '--s-prog' },
     { key: 'block',  label: 'Blocked',     states: ['blocked'],                                      drop: 'blocked',     token: '--s-block' },
     { key: 'review', label: 'Review',      states: ['review'],                                       drop: 'review',      token: '--s-review' },
-    { key: 'done',   label: 'Done',        states: ['resolved', 'wontfix', 'duplicate', 'invalid', 'closed'], drop: 'resolved', token: '--s-done' }
+    { key: 'done',   label: 'Done',        states: ['resolved', 'wontfix', 'duplicate', 'invalid'], drop: 'resolved', token: '--s-done' }
   ];
   function columnForState(s) {
     for (var i = 0; i < COLUMNS.length; i++) { if (COLUMNS[i].states.indexOf(s) >= 0) return COLUMNS[i]; }
-    return COLUMNS[0]; // fallback: New — never drop a ticket
+    return null;
+  }
+  // The column by State; a State this board does not know falls back by Status
+  // (closed -> Done, otherwise New) — never drop a ticket.
+  function columnForTicket(t) {
+    return columnForState(t.state) || (isDone(t) ? COLUMNS[COLUMNS.length - 1] : COLUMNS[0]);
   }
   // Per-column predicate, shared by the flat column board and the epic
   // swimlanes so both agree on which bucket a ticket belongs in.
-  function columnMatch(t, col) { return columnForState(t.state) === col; }
+  function columnMatch(t, col) { return columnForTicket(t) === col; }
   function bucketByColumn(tickets) {
     var buckets = COLUMNS.map(function (c) { return { column: c, tickets: [] }; });
     var byKey = {}; buckets.forEach(function (b) { byKey[b.column.key] = b; });
-    (tickets || []).forEach(function (t) { byKey[columnForState(t.state).key].tickets.push(t); });
+    (tickets || []).forEach(function (t) { byKey[columnForTicket(t).key].tickets.push(t); });
     return buckets;
   }
   function cardHtml(t, byId) {
@@ -555,7 +567,7 @@
       }
       if (policy === 'WARN') {
         var openBlocker = (t.dependsOn || []).map(function (bid) { return byId[bid]; })
-          .filter(function (b) { return b && !meta(b.state).x; })[0];
+          .filter(function (b) { return b && !isDone(b); })[0];
         // VS Code webviews ignore window.confirm (no allow-modals), so the
         // question rides on the message and the host asks natively.
         warning = 'This ticket is blocked' + (openBlocker ? ' by "' + openBlocker.title + '"' : '') + ' \u2014 move anyway?';
@@ -570,7 +582,7 @@
     closePop();
     var id = card.getAttribute('data-id');
     var t = null; (state.tickets || []).forEach(function (x) { if (x.id === id) t = x; });
-    var curKey = t ? columnForState(t.state).key : null;
+    var curKey = t ? columnForTicket(t).key : null;
     var pop = document.createElement('div'); pop.className = 'popover';
     pop.innerHTML = COLUMNS.filter(function (c) { return c.key !== curKey; })
       .map(function (c) { return '<button class="pop-item" data-col="' + c.key + '">' + esc(c.label) + '</button>'; }).join('');
@@ -925,9 +937,18 @@
   // applied filter stays visible in a control: a specific --state collapses to
   // its open/closed status category; --milestone has no ti-list flag, so it is
   // cleared. Then re-render so all controls reflect the applied view.
+  // The Status `ti` reports for Tickets in `st`, read off the loaded Tickets (the
+  // page keeps no State-to-Status table); '' (no Status filter) when none is loaded.
+  function statusForState(st) {
+    var list = state.tickets || [];
+    for (var i = 0; i < list.length; i++) {
+      if (list[i].state === st && statusOf(list[i]) !== 'unknown') return statusOf(list[i]);
+    }
+    return '';
+  }
   function applySavedView(v) {
     if (!v) return;
-    if (v.state) view.status = meta(v.state).x ? 'closed' : 'open';
+    if (v.state) view.status = statusForState(v.state);
     else if (v.status === 'open' || v.status === 'closed') view.status = v.status;
     else view.status = '';
     view.tag = v.tag || '';
@@ -968,11 +989,10 @@
       : treeOrder(rows, byId);
     nodes.forEach(function (node) {
       var t = node.t;
-      var m = meta(t.state);
       var li = document.createElement('li');
       var selected = t.id === state.selectedId;
       var bs = blockedState(t, byId);
-      li.className = 'row' + (selected ? ' sel' : '') + (m.x ? ' done' : '') + (bs === 'blocked' ? ' blocked' : '');
+      li.className = 'row' + (selected ? ' sel' : '') + (isDone(t) ? ' done' : '') + (bs === 'blocked' ? ' blocked' : '');
       li.style.paddingLeft = (10 + node.depth * 16) + 'px';
       li.setAttribute('role', 'option');
       li.setAttribute('tabindex', '0');
@@ -991,7 +1011,7 @@
         : '<span class="disc empty" aria-hidden="true"></span>';
       var idShort = String(t.id || '').slice(0, 4);
       li.innerHTML = disc +
-        '<span class="st" aria-hidden="true">' + dot(t.state) + '</span>' +
+        '<span class="st" aria-hidden="true">' + dot(t) + '</span>' +
         '<span class="main"><div class="title">' + esc(t.title) + relBadges(t, byId) + '</div>' +
           '<div class="sub"><span class="id">#' + esc(idShort) + '</span>' + chip(t.state) +
             (t.milestone ? '<span>· ' + esc(t.milestone) + '</span>' : '') + '</div></span>' +
