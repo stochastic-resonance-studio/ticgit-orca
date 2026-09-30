@@ -7,6 +7,14 @@ import { resolveWatchGitMeta } from "./uiConfig";
 /** Quiet time after the last file event before the view reloads (a `ti` write touches many files). */
 export const REFRESH_DEBOUNCE_MS = 400;
 
+/**
+ * What under a Root's git common dir holds ticket data, as a glob relative to it. Evidence from real `ti`
+ * 0.3.1 in a temp repo: a local write (`new`, `comment`, `state`, `tag`) changes only `git-meta.sqlite`;
+ * `push` and `sync` also move `refs/meta/**`; `packed-refs` is where those refs land after a gc. A bare `*`
+ * would also match `index`, `HEAD` and `*.lock`, so routine git activity would trigger `ti list` reloads.
+ */
+export const GIT_META_WATCH_GLOB = "{git-meta.sqlite*,refs/meta/**,packed-refs}";
+
 export interface GitMetaWatchDeps {
   runner: CommandRunner;
   env: HostEnv;
@@ -25,8 +33,8 @@ interface Armed {
 
 /**
  * Live refresh (ticket `e05235`; stories 33 to 35 of the spec, ticket `6a9245`): watches every
- * Root's git dir (which holds `refs/meta`) and reloads the view, debounced, when
- * something in it changes, e.g. `ti` run in a terminal or a pull. Call `sync()` whenever
+ * Root's git dir for the files ticket data lives in (`GIT_META_WATCH_GLOB`) and reloads the view, debounced, when
+ * one of them changes, e.g. `ti` run in a terminal or a pull. Call `sync()` whenever
  * state or settings may have changed; it arms and disposes watchers to match.
  *
  * Nothing is armed before the service has resolved an active Root: that ordering is
@@ -70,7 +78,7 @@ export function createGitMetaWatch(deps: GitMetaWatchDeps) {
     const dir = await gitDir(deps.runner, root);
     if (dir === null || !entry.live || disposed) return;
     try {
-      entry.watcher = env.watchGitDir(dir, () => onEvent(root));
+      entry.watcher = env.watchGitDir(dir, GIT_META_WATCH_GLOB, () => onEvent(root));
     } catch {
       // The view still refreshes on focus.
     }

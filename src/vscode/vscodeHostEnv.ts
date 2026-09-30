@@ -111,12 +111,11 @@ function userBinaryPath(): string {
 }
 
 /**
- * One VS Code file-system watcher on a git dir: its top-level files (HEAD, packed-refs,
- * ...) and everything under `refs/meta`. VS Code watches folders outside the workspace
- * (a worktree's or submodule's git dir) through a `RelativePattern` base.
+ * One VS Code file-system watcher on `pattern` under a git dir. VS Code watches folders outside the
+ * workspace (a worktree's or submodule's git dir) through a `RelativePattern` base.
  */
-function watchGitDir(dir: string, onEvent: () => void): vscode.Disposable {
-  const watcher = vscode.workspace.createFileSystemWatcher(new vscode.RelativePattern(vscode.Uri.file(dir), "{*,refs/meta/**}"));
+function watchGitDir(dir: string, pattern: string, onEvent: () => void): vscode.Disposable {
+  const watcher = vscode.workspace.createFileSystemWatcher(new vscode.RelativePattern(vscode.Uri.file(dir), pattern));
   return vscode.Disposable.from(watcher, watcher.onDidCreate(onEvent), watcher.onDidChange(onEvent), watcher.onDidDelete(onEvent));
 }
 

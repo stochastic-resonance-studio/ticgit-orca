@@ -35,10 +35,10 @@ export interface HostEnv {
     onDidChange(listener: () => void): { dispose(): void };
   };
   /**
-   * Watch a git dir for changes to it and to `refs/meta` under it (one VS Code file-system
-   * watcher); `onEvent` fires for every create, change or delete. Dispose to stop watching.
+   * Watch files under a git dir (one VS Code file-system watcher), matched by `pattern`, a glob
+   * relative to `dir`; `onEvent` fires for every create, change or delete. Dispose to stop watching.
    */
-  watchGitDir(dir: string, onEvent: () => void): { dispose(): void };
+  watchGitDir(dir: string, pattern: string, onEvent: () => void): { dispose(): void };
   /** The status bar item: `show(text)` sets it, `show(null)` hides it. Clicking it toggles the TicGit view. */
   statusBar: { show(text: string | null): void };
   notifications: Notifications;

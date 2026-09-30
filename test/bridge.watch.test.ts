@@ -105,6 +105,33 @@ describe("live refresh watcher (ticket e05235)", () => {
       expect(h.lastState().tickets).toHaveLength(2);
     });
 
+    // Evidence (real ti 0.3.1 in a temp repo, `find .git -newer` around each command): `ti new`, `comment`,
+    // `state` and `tag` change only `git-meta.sqlite` in the git dir; `ti push`/`sync` change `refs/meta/local/main`
+    // and `refs/meta/remotes/main` (plus `git-meta.sqlite`, FETCH_HEAD and packs); an ordinary `git commit`
+    // touches COMMIT_EDITMSG, logs/, objects/ and refs/heads/, never those. So the pattern must include the
+    // sqlite file and refs/meta (and packed-refs, where a gc puts refs), and must not be a bare `*`.
+    it("watches only what ticket data changes, not every top-level git file", async () => {
+      const h = createHarness({ root: "/work/repo", script: scriptWith() });
+
+      await h.send({ command: "ready" });
+
+      expect(h.watchers.patterns()).toEqual(["{git-meta.sqlite*,refs/meta/**,packed-refs}"]);
+    });
+
+    it("uses the same narrow pattern for a worktree's common dir and a submodule's git dir", async () => {
+      const h = createHarness({
+        roots: ["/work/wt", "/work/super/sub"],
+        script: scriptWith((inv) =>
+          inv.cwd === "/work/wt" ? "/work/main/.git/worktrees/wt\n/work/main/.git\n" : "../.git/modules/sub\n../.git/modules/sub\n",
+        ),
+      });
+
+      await h.send({ command: "ready" });
+
+      expect(h.watchers.created()).toEqual(["/work/main/.git", "/work/super/.git/modules/sub"]);
+      expect(new Set(h.watchers.patterns())).toEqual(new Set(["{git-meta.sqlite*,refs/meta/**,packed-refs}"]));
+    });
+
     it("keeps one watcher per Root however often it reloads", async () => {
       const h = createHarness({ roots: ["/work/a", "/work/b"], script: scriptWith() });
 

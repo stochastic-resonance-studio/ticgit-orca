@@ -61,7 +61,7 @@ function assemble<R extends CommandRunner>(opts: HarnessOptions, runner: R) {
   let outputShown = 0;
   const trust = createFakeTrust(opts.trusted ?? true);
   let trustManagerOpened = 0;
-  const watchers: Array<{ dir: string; disposed: boolean; fire: () => void }> = [];
+  const watchers: Array<{ dir: string; pattern: string; disposed: boolean; fire: () => void }> = [];
   const executables = opts.executables ?? [DEFAULT_TI];
   let statusBarText: string | null = null;
   let settings: Record<string, unknown> = { ...opts.settings };
@@ -89,8 +89,8 @@ function assemble<R extends CommandRunner>(opts: HarnessOptions, runner: R) {
         return { dispose: () => void settingListeners.delete(l) };
       },
     },
-    watchGitDir: (dir, onEvent) => {
-      const watcher = { dir, disposed: false, fire: onEvent };
+    watchGitDir: (dir, pattern, onEvent) => {
+      const watcher = { dir, pattern, disposed: false, fire: onEvent };
       watchers.push(watcher);
       return { dispose: () => void (watcher.disposed = true) };
     },
@@ -151,6 +151,8 @@ function assemble<R extends CommandRunner>(opts: HarnessOptions, runner: R) {
       active: () => watchers.filter((w) => !w.disposed).map((w) => w.dir),
       /** Every git dir a watcher was ever created on, in order. */
       created: () => watchers.map((w) => w.dir),
+      /** The glob (relative to its git dir) each created watcher was given, in order. */
+      patterns: () => watchers.map((w) => w.pattern),
       /** A file event under `dir`, as VS Code would deliver it (throws when nothing watches it). */
       fire(dir: string) {
         const w = watchers.find((x) => x.dir === dir && !x.disposed);
