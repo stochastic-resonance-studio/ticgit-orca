@@ -1398,6 +1398,20 @@
     else { renderList(); renderDetail(el('detail')); }
   }
 
+  // The backend picked a ticket for us (e.g. `ti next`): highlight it and open
+  // its drawer. Clear any active subtree drill-down so a ticket outside the
+  // current filter is actually visible.
+  function gotoTicket(id) {
+    if (!id) return;
+    state.selectedId = id;
+    state.subtreeFilter = null;
+    if (view.mode === 'board') boardDetailOpen = true;
+    post({ command: 'show', id: id });
+    render();
+    var row = document.querySelector('#list li.row[data-id="' + id + '"]');
+    if (row) row.focus();
+  }
+
   window.__ticgitRender = function (initial) { setState(initial || {}); };
   // Apply a pushed config live. A `default*` setting resets the matching mode
   // only when its own value changed (or on first receipt), so an unrelated
@@ -1417,6 +1431,7 @@
     if (m.command === 'config') applyConfig(m.config || {});
     else if (m.command === 'state') setState(m.state || {});
     else if (m.command === 'newTicket') openCreate(); // the New Ticket palette command / toolbar button
+    else if (m.command === 'goto') gotoTicket(m.id);
     else if (m.command === 'detail') {
       state.detailTicket = m.ticket || null;
       if (view.mode === 'board') {
@@ -1504,6 +1519,7 @@
     el('btnTiSetting').onclick = function () { post({ command: 'openTiSetting' }); };
     el('btnManageTrust').onclick = function () { post({ command: 'manageTrust' }); };
     el('btnRefresh').onclick = function () { post({ command: 'refresh' }); };
+    el('btnNext').onclick = function () { closePop(); post({ command: 'next' }); };
     el('btnNew').onclick = function () { openCreate(); };
     el('btnFilters').onclick = function (e) { e.stopPropagation(); openDropdown(el('filterPanel'), el('btnFilters')); };
     el('btnOverflow').onclick = function (e) { e.stopPropagation(); openDropdown(el('overflowMenu'), el('btnOverflow')); };

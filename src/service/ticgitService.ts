@@ -69,6 +69,37 @@ export class TicgitService {
   }
 
   /**
+   * Runs `ti next` against the active Root, returning the picked ticket or null when none is eligible.
+   * If a ticket is picked, reloads so the view reflects the checkout.
+   * If none is eligible, shows info notification "TicGit: No ticket to work on next." without reloading.
+   * On failure, reports error/warning and reloads.
+   */
+  next(): Promise<Ticket | null> {
+    let result: Ticket | null = null;
+    this.inflight = this.inflight.then(async () => {
+      const target = await this.target();
+      if (target.kind === "restricted" || target.kind === "noRoot") return;
+      if (target.kind === "noBinary") {
+        this.report("warning", missingBinary, [this.settingsAction()]);
+        return;
+      }
+      try {
+        result = await target.client.next();
+      } catch (e) {
+        this.reportFailure(e, undefined);
+        await this.load();
+        return;
+      }
+      if (result) {
+        await this.load();
+      } else {
+        this.deps.notifications.show({ level: "info", message: "TicGit: No ticket to work on next.", actions: [] });
+      }
+    });
+    return this.inflight.then(() => result);
+  }
+
+  /**
    * Runs one write against the active Root, reports the outcome natively, then
    * reloads so the view always shows what `ti` says (on success, on failure and
    * after a partly applied batch). Queued behind any load or write in flight.

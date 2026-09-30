@@ -16,13 +16,15 @@ export interface BridgeDeps {
   onWork: (p: Promise<unknown>) => void;
   /** Consumes a New Ticket command issued before this page existed (ticket `4e03a0`); true at most once. */
   takeNewTicketRequest: () => boolean;
+  takeGotoRequest: () => string | null;
+  onNext: () => Promise<void>;
 }
 
 /**
  * Connects one webview to the host service: maps inbound page messages to
  * service operations and mirrors every state change back as a `state` message.
  */
-export function attachBridge(port: WebviewPort, { service, env, onWork, takeNewTicketRequest }: BridgeDeps) {
+export function attachBridge(port: WebviewPort, { service, env, onWork, takeNewTicketRequest, takeGotoRequest, onNext }: BridgeDeps) {
   // Once disposed (view or editor tab closed) nothing more is posted, even by work still in flight.
   let disposed = false;
   const webview: WebviewPort = {
@@ -58,6 +60,8 @@ export function attachBridge(port: WebviewPort, { service, env, onWork, takeNewT
     },
     refreshOnFocus,
     takeNewTicketRequest,
+    takeGotoRequest,
+    onNext,
   };
   const inbound = webview.onDidReceiveMessage((raw) => {
     const msg = parseInbound(raw);

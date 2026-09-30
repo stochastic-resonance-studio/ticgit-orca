@@ -199,4 +199,27 @@ describe.skipIf(ti === null || git === null)("bridge over a real ti in a temp gi
     expect(byTitle("Fix the lexer").state).toBe("review");
     expect(state().error).toBe("");
   });
+
+  it("picks the next ticket when eligible, and returns null with info notification when none are eligible", async () => {
+    const fixId = byTitle("Fix the lexer").id;
+    await h.send({ command: "next" });
+
+    const goto = h.posted.filter((m) => m.command === "goto");
+    expect(goto).toEqual([{ command: "goto", id: fixId }]);
+
+    // Close the last open ticket so no eligible tickets remain
+    await h.send({ command: "close", id: fixId });
+    expect(state().openCount).toBe(0);
+
+    const notificationsCountBefore = h.notifications().length;
+    await h.send({ command: "next" });
+
+    // No new goto message was posted
+    expect(h.posted.filter((m) => m.command === "goto")).toHaveLength(1);
+
+    const newNotifications = h.notifications().slice(notificationsCountBefore);
+    expect(newNotifications).toEqual([
+      { level: "info", message: "TicGit: No ticket to work on next.", buttons: [] },
+    ]);
+  });
 });

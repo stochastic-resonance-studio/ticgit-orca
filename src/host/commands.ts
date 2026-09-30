@@ -9,4 +9,4 @@ export const tiOperations = {
 } as const;
 
 /** What the Command Palette, the view title toolbar and the status bar can ask of the host. */
-export type HostCommand = keyof typeof tiOperations | "refresh" | "newTicket" | "reloadView";
+export type HostCommand = keyof typeof tiOperations | "refresh" | "newTicket" | "nextTicket" | "reloadView";

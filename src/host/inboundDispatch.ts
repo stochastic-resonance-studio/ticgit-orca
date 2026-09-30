@@ -18,6 +18,8 @@ export interface DispatchContext {
   refreshOnFocus: () => void;
   /** Consumes a New Ticket command issued before this page existed (ticket `4e03a0`); true at most once. */
   takeNewTicketRequest: () => boolean;
+  takeGotoRequest: () => string | null;
+  onNext: () => Promise<void>;
 }
 
 /** Asks the page to open its create form (ticket `4e03a0`). */
@@ -27,14 +29,20 @@ export const newTicketMessage = { command: "newTicket" } as const;
 export function dispatchInbound(msg: InboundMessage, ctx: DispatchContext): void {
   const { service, webview, env, drawer, onWork } = ctx;
   switch (msg.command) {
-    case "ready": // page booted: deliver settings and initial state now, then load
+    case "ready": { // page booted: deliver settings and initial state now, then load
       drawer.close(); // a rebuilt page starts with its drawer closed
       ctx.pushInitial();
       if (ctx.takeNewTicketRequest()) void webview.postMessage(newTicketMessage);
+      const gotoId = ctx.takeGotoRequest();
+      if (gotoId) void webview.postMessage({ command: "goto", id: gotoId });
       onWork(service.refresh());
       break;
+    }
     case "refresh":
       onWork(service.refresh());
+      break;
+    case "next":
+      onWork(ctx.onNext());
       break;
     case "reloadView": // the error state's Reload button (ticket `4e03a0`): rebuild the page, or just reload the data
       if (webview.reload) webview.reload();

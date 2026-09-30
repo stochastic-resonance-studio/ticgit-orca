@@ -48,11 +48,23 @@ export function createTicgitHost(deps: HostDeps) {
   // Pages currently attached (sidebar, later an editor tab), and a New Ticket request that found none.
   const ports = new Set<WebviewPort>();
   let newTicketPending = false;
+  let gotoPendingId: string | null = null;
   const settingWatch = deps.env.config.onDidChange(watch.sync);
 
   const track = (work: Promise<void>): Promise<void> => {
     pending.push(work);
     return work;
+  };
+
+  const runNext = async (): Promise<void> => {
+    const picked = await service.next();
+    if (picked) {
+      if (ports.size === 0) {
+        gotoPendingId = picked.id;
+      } else {
+        ports.forEach((p) => void p.postMessage({ command: "goto", id: picked.id }));
+      }
+    }
   };
 
   return {
@@ -66,6 +78,8 @@ export function createTicgitHost(deps: HostDeps) {
      */
     execute(command: HostCommand): Promise<void> {
       switch (command) {
+        case "nextTicket":
+          return track(runNext());
         case "newTicket":
           // Without a page the request waits for the first `ready`.
           if (ports.size === 0) newTicketPending = true;
@@ -95,6 +109,12 @@ export function createTicgitHost(deps: HostDeps) {
           newTicketPending = false;
           return requested;
         },
+        takeGotoRequest: () => {
+          const id = gotoPendingId;
+          gotoPendingId = null;
+          return id;
+        },
+        onNext: runNext,
       });
       return {
         dispose() {

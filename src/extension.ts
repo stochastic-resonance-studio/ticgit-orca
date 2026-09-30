@@ -36,6 +36,10 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     await host.execute("newTicket"); // queued or posted first, so a view opened by the reveal finds it
     await revealView();
   });
+  register("ticgit.nextTicket", async () => {
+    await host.execute("nextTicket");
+    await revealView();
+  });
   register("ticgit.openInEditor", () => panel.open()); // the same UI as an editor tab (ticket `bb9d10`)
   // The status bar item's click: reveal the view when hidden, else hide it. VS Code has no API that hides
   // one view: a view's own `ticgit.view.removeView` action is refused by VS Code's UI for the only view in a

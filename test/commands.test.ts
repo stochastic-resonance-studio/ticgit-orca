@@ -212,6 +212,7 @@ describe("manifest", () => {
       "ticgit.push",
       "ticgit.importGh",
       "ticgit.newTicket",
+      "ticgit.nextTicket",
       "ticgit.openInEditor",
       "ticgit.reloadView",
     ]);

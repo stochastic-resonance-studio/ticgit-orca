@@ -8,6 +8,7 @@ import type { NewTicket, ViewFilters } from "../cli/ticgitClient";
 export type InboundMessage =
   | { command: "ready" } // page booted
   | { command: "refresh" }
+  | { command: "next" }
   | { command: "reloadView" } // the error state's Reload button (ticket `4e03a0`)
   | { command: "focus" } // the page regained focus (bridge.js)
   | { command: "show"; id: string }
@@ -56,6 +57,7 @@ export function parseInbound(raw: unknown): InboundMessage | null {
   switch (f.command) {
     case "ready":
     case "refresh":
+    case "next":
     case "reloadView":
     case "focus":
     case "closeDetail":

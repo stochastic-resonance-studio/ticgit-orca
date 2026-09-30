@@ -42,6 +42,25 @@ export class TicgitClient {
     return parseTicketList(res.stdout);
   }
 
+  /**
+   * Pick the best next open ticket to work on and check it out (`ti next`),
+   * returning the picked ticket, or null when none is eligible (`{"next":null}`).
+   */
+  async next(tag?: string, assigned?: string): Promise<Ticket | null> {
+    const args = [
+      "next",
+      ...(tag ? ["--tag", tag] : []),
+      ...(assigned ? ["--assigned", assigned] : []),
+      "--json",
+    ];
+    const res = await this.exec(args);
+    const parsed = JSON.parse(res.stdout);
+    if (parsed && typeof parsed === "object" && "next" in parsed && (parsed as any).next === null) {
+      return null;
+    }
+    return parseTicketJson(res.stdout);
+  }
+
   /** Saved filter views; `ti views` has no JSON mode, so its text listing is parsed. */
   async views(): Promise<SavedView[]> {
     const res = await this.exec(["views"]);

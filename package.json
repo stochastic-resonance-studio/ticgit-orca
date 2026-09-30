@@ -138,6 +138,11 @@
         "icon": "$(add)"
       },
       {
+        "command": "ticgit.nextTicket",
+        "title": "Next Ticket",
+        "category": "TicGit"
+      },
+      {
         "command": "ticgit.openInEditor",
         "title": "Open in Editor",
         "category": "TicGit"
