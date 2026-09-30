@@ -11,6 +11,7 @@ export function attachBridge(
   service: TicgitService,
   onWork: (p: Promise<unknown>) => void,
   openSetting: (id: string) => void,
+  manageTrust: () => void,
 ) {
   const push = () => void webview.postMessage(stateMessage(service.state));
   const changes = service.onDidChange(push);
@@ -31,6 +32,12 @@ export function attachBridge(
         break;
       case "openGitSetting": // the Git-disabled empty state's button (ADR-0002)
         openSetting("git.enabled");
+        break;
+      case "openTiSetting": // the ti-not-found empty state's button
+        openSetting("ticgit.binaryPath");
+        break;
+      case "manageTrust": // the Restricted Mode empty state's button
+        manageTrust();
         break;
     }
   });

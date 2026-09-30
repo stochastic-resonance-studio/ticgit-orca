@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { createHarness } from "./support/harness";
+import { createHarness, DEFAULT_TI } from "./support/harness";
 import { fail, ok } from "./support/fakeCommandRunner";
 
 const listJson = readFileSync(new URL("./fixtures/list.json", import.meta.url), "utf8");
@@ -12,7 +12,7 @@ describe("refresh through the webview bridge", () => {
     await h.send({ command: "refresh" });
 
     expect(h.runner.invocations).toEqual([
-      { exe: "ti", args: ["list", "--all", "--subissues", "--json"], cwd: "/work/repo" },
+      { exe: DEFAULT_TI, args: ["list", "--all", "--subissues", "--json"], cwd: "/work/repo" },
     ]);
     const state = h.lastState();
     expect(state.loading).toBe(false);

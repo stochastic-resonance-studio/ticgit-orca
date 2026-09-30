@@ -8,6 +8,8 @@ export interface TicgitState {
   /** The built-in Git extension is disabled or unavailable (ADR-0002). */
   readonly gitDisabled: boolean;
   readonly binaryMissing: boolean;
+  /** Restricted Mode: the workspace is not trusted, so nothing is loaded. */
+  readonly untrusted: boolean;
   readonly error: string;
   readonly loading: boolean;
 }
@@ -18,6 +20,7 @@ export const initialState: TicgitState = {
   activeRoot: null,
   gitDisabled: false,
   binaryMissing: false,
+  untrusted: false,
   error: "",
   loading: false,
 };
@@ -31,6 +34,7 @@ interface RootSelection {
 export type Action =
   | ({ type: "rootsChanged" } & RootSelection)
   | ({ type: "loadStarted" } & RootSelection)
+  | { type: "restricted" }
   | { type: "loaded"; tickets: readonly Ticket[] }
   | { type: "failed"; error: string; binaryMissing: boolean };
 
@@ -46,6 +50,8 @@ export function reduce(state: TicgitState, action: Action): TicgitState {
         tickets: action.activeRoot === state.activeRoot ? state.tickets : [],
         loading: true,
       };
+    case "restricted":
+      return state.untrusted ? state : { ...state, tickets: [], loading: false, error: "", binaryMissing: false, untrusted: true };
     case "loaded":
       return { ...state, tickets: action.tickets, loading: false, error: "", binaryMissing: false };
     case "failed":
@@ -53,4 +59,9 @@ export function reduce(state: TicgitState, action: Action): TicgitState {
   }
 }
 
-const rootFields = (a: RootSelection) => ({ roots: a.roots, activeRoot: a.activeRoot, gitDisabled: a.gitDisabled });
+const rootFields = (a: RootSelection) => ({
+  roots: a.roots,
+  activeRoot: a.activeRoot,
+  gitDisabled: a.gitDisabled,
+  untrusted: false,
+});

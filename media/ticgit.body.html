@@ -2,6 +2,16 @@
     <p>Git is disabled, so TicGit cannot find your repositories.</p>
     <button id="btnGitSetting" class="tbtn primary">Open the git.enabled setting</button>
   </div>
+  <div id="untrusted" class="hidden" role="status">
+    <p>TicGit runs the <code>ti</code> command in your repositories, so it stays off in Restricted Mode.</p>
+    <p>Trust this workspace to load its tickets.</p>
+    <button id="btnManageTrust" class="tbtn primary">Trust this workspace</button>
+  </div>
+  <div id="tiMissing" class="hidden" role="status">
+    <p><code>ti</code> was not found.</p>
+    <p>Install TicGit (for example <code>cargo install ticgit</code>) and make sure <code>ti</code> is on your PATH, or set the path to it yourself.</p>
+    <button id="btnTiSetting" class="tbtn primary">Open the ticgit.binaryPath setting</button>
+  </div>
   <div id="toolbar" role="toolbar" aria-label="Ticket controls">
     <select id="rootSelect" class="hidden" title="Git root" aria-label="Git root"></select>
     <input id="searchBox" type="search" placeholder="search…" title="Search tickets (/)" aria-label="Search tickets" />

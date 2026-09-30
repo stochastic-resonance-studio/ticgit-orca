@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { createHarness } from "./support/harness";
+import { createHarness, DEFAULT_TI } from "./support/harness";
 import { ok } from "./support/fakeCommandRunner";
 
 const listJson = readFileSync(new URL("./fixtures/list.json", import.meta.url), "utf8");
@@ -14,7 +14,7 @@ describe("Roots from the Git API through the webview bridge", () => {
     await h.send({ command: "refresh" });
 
     expect(h.lastState()).toMatchObject({ roots: ["/work/a", "/work/b"], activeRoot: "/work/a" });
-    expect(h.runner.invocations).toEqual([{ exe: "ti", args: listArgs, cwd: "/work/a" }]);
+    expect(h.runner.invocations).toEqual([{ exe: DEFAULT_TI, args: listArgs, cwd: "/work/a" }]);
   });
 
   it("switches Root on setRoot and reloads that Root's Tickets", async () => {
@@ -23,7 +23,7 @@ describe("Roots from the Git API through the webview bridge", () => {
 
     await h.send({ command: "setRoot", root: "/work/b" });
 
-    expect(h.runner.invocations.at(-1)).toEqual({ exe: "ti", args: listArgs, cwd: "/work/b" });
+    expect(h.runner.invocations.at(-1)).toEqual({ exe: DEFAULT_TI, args: listArgs, cwd: "/work/b" });
     expect(h.lastState()).toMatchObject({ activeRoot: "/work/b", loading: false });
     expect(h.lastState().tickets).toHaveLength(2);
   });
@@ -91,7 +91,7 @@ describe("Roots from the Git API through the webview bridge", () => {
     h.git.closeRepository("/work/a");
     await h.idle();
 
-    expect(h.runner.invocations.at(-1)).toEqual({ exe: "ti", args: listArgs, cwd: "/work/b" });
+    expect(h.runner.invocations.at(-1)).toEqual({ exe: DEFAULT_TI, args: listArgs, cwd: "/work/b" });
     expect(h.lastState()).toMatchObject({ roots: ["/work/b"], activeRoot: "/work/b" });
   });
 
@@ -112,7 +112,7 @@ describe("Roots from the Git API through the webview bridge", () => {
     h.git.openRepository("/work/new");
     await h.idle();
 
-    expect(h.runner.invocations).toEqual([{ exe: "ti", args: listArgs, cwd: "/work/new" }]);
+    expect(h.runner.invocations).toEqual([{ exe: DEFAULT_TI, args: listArgs, cwd: "/work/new" }]);
     expect(h.lastState()).toMatchObject({ roots: ["/work/new"], activeRoot: "/work/new" });
   });
 });

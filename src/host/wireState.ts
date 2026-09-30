@@ -32,6 +32,7 @@ export function stateMessage(state: TicgitState) {
       activeRoot: state.activeRoot ?? "",
       gitDisabled: state.gitDisabled,
       binaryMissing: state.binaryMissing,
+      untrusted: state.untrusted,
       error: state.error,
       loading: state.loading,
       openCount: countOpen(state.tickets),

@@ -1,5 +1,9 @@
+import { accessSync, constants, statSync } from "node:fs";
+import { homedir } from "node:os";
+import { delimiter } from "node:path";
 import * as vscode from "vscode";
-import type { GitRoots, HostEnv } from "../host/hostEnv";
+import type { SystemProbe } from "../cli/binaryLocator";
+import type { GitRoots, HostEnv, WorkspaceTrust } from "../host/hostEnv";
 
 // The slice of the built-in `vscode.git` extension API we consume (its
 // `git.d.ts` is not shipped as a package).
@@ -19,7 +23,47 @@ interface GitExtension {
 
 /** Roots from the built-in Git extension (ADR-0002). Activates it, so call once at startup. */
 export async function createVscodeHostEnv(context: vscode.ExtensionContext): Promise<HostEnv> {
-  return { git: await createGitRoots(context), openSetting: (id) => void openSetting(id) };
+  return {
+    git: await createGitRoots(context),
+    trust: createWorkspaceTrust(context),
+    manageTrust: () => void vscode.commands.executeCommand("workbench.trust.manage"),
+    openSetting: (id) => void openSetting(id),
+    config: { binaryPath: userBinaryPath },
+    system: createSystemProbe(),
+  };
+}
+
+function createWorkspaceTrust(context: vscode.ExtensionContext): WorkspaceTrust {
+  const granted = new vscode.EventEmitter<void>();
+  context.subscriptions.push(granted, vscode.workspace.onDidGrantWorkspaceTrust(() => granted.fire()));
+  return { trusted: () => vscode.workspace.isTrusted, onDidGrant: (listener) => granted.event(listener) };
+}
+
+/**
+ * `ticgit.binaryPath` is `machine`-scoped, so VS Code already refuses to read it
+ * from workspace settings; only the user-level value is taken here as well, so a
+ * repository can never point the extension at its own executable.
+ */
+function userBinaryPath(): string {
+  const setting = vscode.workspace.getConfiguration("ticgit").inspect<string>("binaryPath");
+  return setting?.globalValue ?? setting?.defaultValue ?? "";
+}
+
+function createSystemProbe(): SystemProbe {
+  return {
+    pathDirs: () => (process.env.PATH ?? "").split(delimiter),
+    home: () => homedir(),
+    isWindows: process.platform === "win32",
+    isExecutable(file) {
+      try {
+        if (!statSync(file).isFile()) return false;
+        accessSync(file, constants.X_OK);
+        return true;
+      } catch {
+        return false;
+      }
+    },
+  };
 }
 
 async function createGitRoots(context: vscode.ExtensionContext): Promise<GitRoots> {

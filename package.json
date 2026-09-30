@@ -15,7 +15,24 @@
     "vscode.git"
   ],
   "main": "./dist/extension.js",
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": "limited",
+      "description": "TicGit runs `ti` in your repositories, so it does nothing until you trust this workspace."
+    }
+  },
   "contributes": {
+    "configuration": {
+      "title": "TicGit UI",
+      "properties": {
+        "ticgit.binaryPath": {
+          "type": "string",
+          "default": "",
+          "scope": "machine",
+          "markdownDescription": "Path to the `ti` executable. Leave empty to find `ti` on your `PATH` or in common install locations such as `~/.cargo/bin`. Can only be set in user settings, never by a workspace."
+        }
+      }
+    },
     "viewsContainers": {
       "activitybar": [
         {

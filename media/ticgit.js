@@ -822,8 +822,7 @@
   }
   function renderBanner() {
     var b = el('banner'); if (!b) return;
-    if (state.binaryMissing) b.textContent = 'ti not found — install TicGit and make sure `ti` is on your PATH';
-    else if (state.error) b.textContent = state.error;
+    if (state.error) b.textContent = state.error;
     else b.textContent = '';
   }
   function renderRoots() {
@@ -1331,19 +1330,22 @@
     hideDelViewOverlay();
   }
 
-  // Git disabled (ADR-0002): no Roots can be found, so the whole UI gives way to
-  // an empty state whose button opens the `git.enabled` setting.
-  function renderGitOff() {
-    var off = !!state.gitDisabled;
-    el('gitOff').classList.toggle('hidden', !off);
-    ['toolbar', 'banner', 'subtreeCrumb', 'layout', 'board', 'boardModes'].forEach(function (id) {
-      el(id).classList.toggle('git-off', off);
+  // Nothing to show: the whole UI gives way to one empty state. Restricted Mode
+  // comes first (nothing may run), then Git disabled (ADR-0002: no Roots can be
+  // found), then `ti` not found.
+  function renderGate() {
+    var gate = state.untrusted ? 'untrusted' : state.gitDisabled ? 'gitOff' : state.binaryMissing ? 'tiMissing' : '';
+    ['untrusted', 'gitOff', 'tiMissing'].forEach(function (id) {
+      el(id).classList.toggle('hidden', id !== gate);
     });
-    return off;
+    ['toolbar', 'banner', 'subtreeCrumb', 'layout', 'board', 'boardModes'].forEach(function (id) {
+      el(id).classList.toggle('gated', !!gate);
+    });
+    return !!gate;
   }
 
   function render() {
-    if (renderGitOff()) return;
+    if (renderGate()) return;
     renderBanner(); renderRoots(); renderStatusSeg(); renderViewSeg(); renderToolbarHints(); renderFacets(); renderFilterBadge(); renderSubtreeCrumb();
     var boardMode = view.mode === 'board';
     el('layout').classList.toggle('hidden', boardMode);
@@ -1441,6 +1443,8 @@
 
   document.addEventListener('DOMContentLoaded', function () {
     el('btnGitSetting').onclick = function () { post({ command: 'openGitSetting' }); };
+    el('btnTiSetting').onclick = function () { post({ command: 'openTiSetting' }); };
+    el('btnManageTrust').onclick = function () { post({ command: 'manageTrust' }); };
     el('btnRefresh').onclick = function () { post({ command: 'refresh' }); };
     el('btnNew').onclick = function () { openCreate(); };
     el('btnFilters').onclick = function (e) { e.stopPropagation(); openDropdown(el('filterPanel'), el('btnFilters')); };

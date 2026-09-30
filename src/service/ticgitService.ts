@@ -5,8 +5,10 @@ import { initialState, reduce, type Action, type TicgitState } from "./state";
 
 export interface ServiceDeps {
   runner: CommandRunner;
-  /** Resolved lazily on every `ti` call. */
-  binary: () => string;
+  /** Resolved on every load; null when `ti` cannot be found. */
+  binary: () => string | null;
+  /** False in Restricted Mode: nothing may be spawned. */
+  trusted: () => boolean;
   /** Whether the Git extension is enabled; Roots are only meaningful when it is. */
   gitEnabled: () => boolean;
   /** The Roots Git currently reports, in order. */
@@ -50,6 +52,7 @@ export class TicgitService {
    */
   rootsChanged(): Promise<void> {
     this.inflight = this.inflight.then(() => {
+      if (!this.deps.trusted()) return this.load();
       const { roots, activeRoot, gitDisabled } = this.resolveRoots();
       if (activeRoot !== this.current.activeRoot || gitDisabled !== this.current.gitDisabled) return this.load();
       this.dispatch({ type: "rootsChanged", roots, activeRoot, gitDisabled });
@@ -67,15 +70,26 @@ export class TicgitService {
   }
 
   private async load(): Promise<void> {
+    if (!this.deps.trusted()) {
+      this.dispatch({ type: "restricted" });
+      return;
+    }
     const { roots, activeRoot: root, gitDisabled } = this.resolveRoots();
     if (root === null) {
       this.dispatch({ type: "rootsChanged", roots, activeRoot: null, gitDisabled });
       return;
     }
 
+    const binary = this.deps.binary();
+    if (binary === null) {
+      this.dispatch({ type: "loadStarted", roots, activeRoot: root, gitDisabled });
+      this.dispatch({ type: "failed", error: "", binaryMissing: true });
+      return;
+    }
+
     this.dispatch({ type: "loadStarted", roots, activeRoot: root, gitDisabled });
     try {
-      const tickets = await new TicgitClient(this.deps.runner, this.deps.binary, root).list();
+      const tickets = await new TicgitClient(this.deps.runner, () => binary, root).list();
       this.dispatch({ type: "loaded", tickets });
     } catch (e) {
       this.dispatch({ type: "failed", error: errorText(e), binaryMissing: isSpawnMissing(e) });

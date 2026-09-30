@@ -1,3 +1,5 @@
+import type { SystemProbe } from "../cli/binaryLocator";
+
 /** Roots as reported by the built-in `vscode.git` extension (ADR-0002). */
 export interface GitRoots {
   /** False when the Git extension is disabled (`git.enabled`) or unavailable. */
@@ -8,9 +10,24 @@ export interface GitRoots {
   onDidChange(listener: () => void): { dispose(): void };
 }
 
+/** Workspace Trust: in Restricted Mode the extension does nothing. */
+export interface WorkspaceTrust {
+  trusted(): boolean;
+  /** Fires when the user trusts the workspace. */
+  onDidGrant(listener: () => void): { dispose(): void };
+}
+
 /** The slice of the `vscode` surface the host needs; faked in tests. */
 export interface HostEnv {
   git: GitRoots;
+  trust: WorkspaceTrust;
+  /** Open the Workspace Trust manager so the user can trust this workspace. */
+  manageTrust(): void;
+  config: {
+    /** The user's `ticgit.binaryPath`; empty when unset. Never a workspace value. */
+    binaryPath(): string;
+  };
+  system: SystemProbe;
   /** Reveal a setting (by id, e.g. `git.enabled`) in the Settings UI. */
   openSetting(id: string): void;
 }
