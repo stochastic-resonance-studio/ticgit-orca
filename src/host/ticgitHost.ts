@@ -1,9 +1,11 @@
 import type { CommandRunner } from "../cli/commandRunner";
 import { locateBinary } from "../cli/binaryLocator";
 import { TicgitService } from "../service/ticgitService";
-import { attachBridge } from "./bridge";
+import { attachBridge, newTicketMessage } from "./bridge";
+import { tiOperations, type HostCommand } from "./commands";
 import { createGitMetaWatch } from "./gitMetaWatch";
 import type { HostEnv } from "./hostEnv";
+import { statusText } from "./statusText";
 import type { WebviewPort } from "./webviewPort";
 
 export interface HostDeps {
@@ -32,20 +34,78 @@ export function createTicgitHost(deps: HostDeps) {
   // Live refresh: watchers follow the resolved Roots and the "Watch git-meta" setting.
   const watch = createGitMetaWatch({ runner: deps.runner, env: deps.env, service, onWork: (p) => void pending.push(p) });
   const stateWatch = service.onDidChange(watch.sync);
+
+  // Status bar: follows the state, so it stays right with no view open. Only changes reach VS Code.
+  let shownStatus: string | null | undefined;
+  const syncStatusBar = () => {
+    const text = statusText(service.state);
+    if (text === shownStatus) return;
+    shownStatus = text;
+    deps.env.statusBar.show(text);
+  };
+  const statusWatch = service.onDidChange(syncStatusBar);
+
+  // Pages currently attached (sidebar, later an editor tab), and a New Ticket request that found none.
+  const ports = new Set<WebviewPort>();
+  let newTicketPending = false;
   const settingWatch = deps.env.config.onDidChange(watch.sync);
 
+  const track = (work: Promise<void>): Promise<void> => {
+    pending.push(work);
+    return work;
+  };
+
   return {
+    /** Extension activated: load once so the status bar is right before any view opens. */
+    start() {
+      track(service.refresh());
+    },
+    /**
+     * A Command Palette command, toolbar button or status bar click. They run the same operations
+     * as the page's messages, so they work with no view open.
+     */
+    execute(command: HostCommand): Promise<void> {
+      switch (command) {
+        case "newTicket":
+          // Without a page the request waits for the first `ready`.
+          if (ports.size === 0) newTicketPending = true;
+          else ports.forEach((p) => void p.postMessage(newTicketMessage));
+          return Promise.resolve();
+        case "reloadView": {
+          const reloadable = [...ports].filter((p) => p.reload);
+          // A rebuilt page posts `ready`, which reloads the data; with none to rebuild, reload it here.
+          if (reloadable.length === 0) return track(tiOperations.refresh(service));
+          reloadable.forEach((p) => p.reload!());
+          return Promise.resolve();
+        }
+        default:
+          return track(tiOperations[command](service));
+      }
+    },
     attach(webview: WebviewPort) {
-      return attachBridge(
+      ports.add(webview);
+      const bridge = attachBridge(
         webview,
         service,
         (p) => pending.push(p),
         (id) => deps.env.openSetting(id),
         () => deps.env.manageTrust(),
         deps.env.config,
+        () => {
+          const requested = newTicketPending;
+          newTicketPending = false;
+          return requested;
+        },
       );
+      return {
+        dispose() {
+          ports.delete(webview);
+          bridge.dispose();
+        },
+      };
     },
     dispose() {
+      statusWatch.dispose();
       gitWatch.dispose();
       trustWatch.dispose();
       stateWatch.dispose();

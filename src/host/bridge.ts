@@ -1,6 +1,7 @@
 import type { TicgitClient } from "../cli/ticgitClient";
 import type { TicgitService } from "../service/ticgitService";
 import type { WebviewPort } from "./webviewPort";
+import { tiOperations } from "./commands";
 import type { HostEnv } from "./hostEnv";
 import { configMessage, resolveUiConfig } from "./uiConfig";
 import { detailMessage, stateMessage } from "./wireState";
@@ -16,6 +17,8 @@ export function attachBridge(
   openSetting: (id: string) => void,
   manageTrust: () => void,
   settings: HostEnv["config"],
+  /** Consumes a New Ticket command issued before this page existed (ticket `4e03a0`); true at most once. */
+  takeNewTicketRequest: () => boolean,
 ) {
   // The open drawer: which Ticket in which Root, plus a sequence number so a
   // slow `show` never overwrites a newer one (or lands after the drawer closed).
@@ -68,13 +71,20 @@ export function attachBridge(
     const fields = msg as Record<string, unknown> | null;
     switch (command) {
       case "ready": // page booted: deliver settings and initial state now, then load
+        drawer = null; // a rebuilt page starts with its drawer closed
+        seq++;
         sentConfig = null;
         pushConfig();
         push();
-        onWork(service.refresh());
+        if (takeNewTicketRequest()) void webview.postMessage(newTicketMessage);
+        onWork(tiOperations.refresh(service));
         break;
       case "refresh":
-        onWork(service.refresh());
+        onWork(tiOperations.refresh(service));
+        break;
+      case "reloadView": // the error state's Reload button (ticket `4e03a0`): rebuild the page, or just reload the data
+        if (webview.reload) webview.reload();
+        else onWork(tiOperations.refresh(service));
         break;
       case "focus": // the page regained focus (bridge.js)
         refreshOnFocus();
@@ -157,13 +167,13 @@ export function attachBridge(
         break;
       // Ticket metadata exchange (ticket `d872f6`); labelled so failures and successes get friendly text.
       case "sync":
-        onWork(service.mutate("sync", (c) => c.sync()));
+        onWork(tiOperations.sync(service));
         break;
       case "push":
-        onWork(service.mutate("push", (c) => c.push()));
+        onWork(tiOperations.push(service));
         break;
       case "importGh":
-        onWork(service.mutate("importGh", (c) => c.importGh()));
+        onWork(tiOperations.importGh(service));
         break;
       case "closeDetail":
         drawer = null;
@@ -193,6 +203,9 @@ export function attachBridge(
     },
   };
 }
+
+/** Asks the page to open its create form (ticket `4e03a0`). */
+export const newTicketMessage = { command: "newTicket" } as const;
 
 const text = (v: unknown): string => (typeof v === "string" ? v : "");
 const has = (v: unknown): v is string => typeof v === "string";

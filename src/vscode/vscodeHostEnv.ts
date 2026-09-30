@@ -28,10 +28,29 @@ export async function createVscodeHostEnv(context: vscode.ExtensionContext): Pro
     trust: createWorkspaceTrust(context),
     manageTrust: () => void vscode.commands.executeCommand("workbench.trust.manage"),
     openSetting: (id) => void openSetting(id),
+    statusBar: createStatusBar(context),
     notifications: createNotifications(context),
     config: createConfig(context),
     watchGitDir: watchGitDir,
     system: createSystemProbe(),
+  };
+}
+
+/** The status bar item; a click runs `ticgit.toggleView` (registered in extension.ts). */
+function createStatusBar(context: vscode.ExtensionContext): HostEnv["statusBar"] {
+  const item = vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Left, 0);
+  item.name = "TicGit";
+  item.tooltip = "Toggle the TicGit view";
+  item.command = "ticgit.toggleView";
+  context.subscriptions.push(item);
+  return {
+    show(text) {
+      if (text === null) item.hide();
+      else {
+        item.text = `$(issues) ${text}`;
+        item.show();
+      }
+    },
   };
 }
 

@@ -829,8 +829,14 @@
   }
   function renderBanner() {
     var b = el('banner'); if (!b) return;
-    if (state.error) b.textContent = state.error;
-    else b.textContent = '';
+    if (state.error) {
+      // Error state: message plus a Reload button (rebuilds the page and reloads the tickets).
+      b.textContent = state.error + ' ';
+      var r = document.createElement('button');
+      r.type = 'button'; r.className = 'tbtn'; r.id = 'btnReload'; r.textContent = 'Reload';
+      r.title = 'Reload the view'; r.onclick = function () { post({ command: 'reloadView' }); };
+      b.appendChild(r);
+    } else b.textContent = '';
   }
   function renderRoots() {
     var sel = el('rootSelect'); if (!sel) return; sel.innerHTML = '';
@@ -1381,6 +1387,7 @@
     var m = e.data; if (!m) return;
     if (m.command === 'config') applyConfig(m.config || {});
     else if (m.command === 'state') setState(m.state || {});
+    else if (m.command === 'newTicket') openCreate(); // the New Ticket palette command / toolbar button
     else if (m.command === 'detail') {
       state.detailTicket = m.ticket || null;
       if (view.mode === 'board') {

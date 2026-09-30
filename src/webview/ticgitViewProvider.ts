@@ -13,9 +13,33 @@ export class TicgitViewProvider implements vscode.WebviewViewProvider {
     private readonly attach: (webview: WebviewPort) => vscode.Disposable,
   ) {}
 
+  private view: vscode.WebviewView | undefined;
+
+  /** Whether the sidebar view is currently shown (the status bar click toggles on it). */
+  get visible(): boolean {
+    return this.view?.visible ?? false;
+  }
+
   resolveWebviewView(view: vscode.WebviewView): void {
+    this.view = view;
+    view.webview.options = { enableScripts: true, localResourceRoots: [vscode.Uri.joinPath(this.extensionUri, "media")] };
+    this.render(view);
+    const port: WebviewPort = {
+      postMessage: (message) => view.webview.postMessage(message),
+      onDidReceiveMessage: (listener) => view.webview.onDidReceiveMessage(listener),
+      onDidChangeVisibility: (listener) => view.onDidChangeVisibility(() => listener(view.visible)),
+      reload: () => this.render(view),
+    };
+    const attached = this.attach(port);
+    view.onDidDispose(() => {
+      if (this.view === view) this.view = undefined;
+      attached.dispose();
+    });
+  }
+
+  /** (Re)builds the page; a fresh nonce makes VS Code reload it even when the markup is the same. */
+  private render(view: vscode.WebviewView): void {
     const media = vscode.Uri.joinPath(this.extensionUri, "media");
-    view.webview.options = { enableScripts: true, localResourceRoots: [media] };
     const uri = (file: string) => view.webview.asWebviewUri(vscode.Uri.joinPath(media, file)).toString();
     view.webview.html = pageHtml({
       cspSource: view.webview.cspSource,
@@ -24,11 +48,5 @@ export class TicgitViewProvider implements vscode.WebviewViewProvider {
       scriptUris: [uri("ticgit.js"), uri("bridge.js")],
       body: readFileSync(vscode.Uri.joinPath(media, "ticgit.body.html").fsPath, "utf8"),
     });
-    const port: WebviewPort = {
-      postMessage: (message) => view.webview.postMessage(message),
-      onDidReceiveMessage: (listener) => view.webview.onDidReceiveMessage(listener),
-      onDidChangeVisibility: (listener) => view.onDidChangeVisibility(() => listener(view.visible)),
-    };
-    view.onDidDispose(this.attach(port).dispose);
   }
 }

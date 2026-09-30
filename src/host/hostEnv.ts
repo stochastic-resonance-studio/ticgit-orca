@@ -39,6 +39,8 @@ export interface HostEnv {
    * watcher); `onEvent` fires for every create, change or delete. Dispose to stop watching.
    */
   watchGitDir(dir: string, onEvent: () => void): { dispose(): void };
+  /** The status bar item: `show(text)` sets it, `show(null)` hides it. Clicking it toggles the TicGit view. */
+  statusBar: { show(text: string | null): void };
   notifications: Notifications;
   system: SystemProbe;
   /** Reveal a setting (by id, e.g. `git.enabled`) in the Settings UI. */

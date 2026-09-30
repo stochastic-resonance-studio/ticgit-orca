@@ -14,6 +14,9 @@
   "extensionDependencies": [
     "vscode.git"
   ],
+  "activationEvents": [
+    "onStartupFinished"
+  ],
   "main": "./dist/extension.js",
   "capabilities": {
     "untrustedWorkspaces": {
@@ -96,6 +99,59 @@
           "type": "webview",
           "id": "ticgit.view",
           "name": "Tickets"
+        }
+      ]
+    },
+    "commands": [
+      {
+        "command": "ticgit.refresh",
+        "title": "Refresh",
+        "category": "TicGit",
+        "icon": "$(refresh)"
+      },
+      {
+        "command": "ticgit.sync",
+        "title": "Sync",
+        "category": "TicGit"
+      },
+      {
+        "command": "ticgit.push",
+        "title": "Push",
+        "category": "TicGit"
+      },
+      {
+        "command": "ticgit.importGh",
+        "title": "Import from GitHub",
+        "category": "TicGit"
+      },
+      {
+        "command": "ticgit.newTicket",
+        "title": "New Ticket",
+        "category": "TicGit",
+        "icon": "$(add)"
+      },
+      {
+        "command": "ticgit.openInEditor",
+        "title": "Open in Editor",
+        "category": "TicGit"
+      },
+      {
+        "command": "ticgit.reloadView",
+        "title": "Reload View",
+        "category": "TicGit"
+      }
+    ],
+    "menus": {
+      "view/title": [
+        {
+          "command": "ticgit.refresh",
+          "when": "view == ticgit.view",
+          "group": "navigation@1"
+        },
+        {
+          "command": "ticgit.newTicket",
+          "when": "view == ticgit.view",
+          "group": "navigation@2"
         }
       ]
     }

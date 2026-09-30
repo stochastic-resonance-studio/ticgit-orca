@@ -1,5 +1,6 @@
 import { createTicgitHost } from "../../src/host/ticgitHost";
 import type { HostEnv, NotificationAction, NotificationLevel } from "../../src/host/hostEnv";
+import type { HostCommand } from "../../src/host/commands";
 import type { WebviewPort } from "../../src/host/webviewPort";
 import { FakeCommandRunner, type Reply, type Invocation } from "./fakeCommandRunner";
 
@@ -24,6 +25,8 @@ export interface HarnessOptions {
   settings?: Record<string, unknown>;
   /** What the user answers to a modal confirmation: true = accepts (default false = cancels). */
   confirmAnswer?: boolean;
+  /** No webview is attached at first (sidebar never opened); `showView()` attaches it. */
+  hidden?: boolean;
   script: (inv: Invocation) => Reply;
 }
 
@@ -48,6 +51,7 @@ export function createHarness(opts: HarnessOptions) {
   let trustManagerOpened = 0;
   const watchers: Array<{ dir: string; disposed: boolean; fire: () => void }> = [];
   const executables = opts.executables ?? [DEFAULT_TI];
+  let statusBarText: string | null = null;
   let settings: Record<string, unknown> = { ...opts.settings };
   const settingListeners = new Set<() => void>();
   const env: HostEnv = {
@@ -55,6 +59,7 @@ export function createHarness(opts: HarnessOptions) {
     trust,
     openSetting: (id) => void openedSettings.push(id),
     manageTrust: () => void trustManagerOpened++,
+    statusBar: { show: (text) => void (statusBarText = text) },
     notifications: {
       show: (n) => void notifications.push(n),
       confirm: (message, button) => {
@@ -89,7 +94,9 @@ export function createHarness(opts: HarnessOptions) {
   const posted: any[] = [];
   const listeners: Array<(msg: unknown) => void> = [];
   const visibilityListeners: Array<(visible: boolean) => void> = [];
+  let reloads = 0;
   const webview: WebviewPort = {
+    reload: () => void reloads++,
     onDidChangeVisibility: (l) => {
       visibilityListeners.push(l);
       return { dispose: () => visibilityListeners.splice(visibilityListeners.indexOf(l), 1) };
@@ -103,7 +110,7 @@ export function createHarness(opts: HarnessOptions) {
       return { dispose: () => listeners.splice(listeners.indexOf(l), 1) };
     },
   };
-  const attached = host.attach(webview);
+  let attached: { dispose(): void } | null = opts.hidden ? null : host.attach(webview);
 
   return {
     runner,
@@ -161,7 +168,23 @@ export function createHarness(opts: HarnessOptions) {
     /** The extension shuts down. */
     dispose: () => host.dispose(),
     /** The page goes away (view disposed): the host stops talking to it. */
-    detach: () => attached.dispose(),
+    detach: () => attached?.dispose(),
+    /** The view is opened for the first time: VS Code hands the host its webview. */
+    showView: () => void (attached ??= host.attach(webview)),
+    /** The extension finished activating: the first load runs and the status bar fills. */
+    async start() {
+      host.start();
+      await host.idle();
+    },
+    /** Run a Command Palette command (or status bar click), then let async work settle. */
+    async command(name: HostCommand) {
+      await host.execute(name);
+      await host.idle();
+    },
+    /** The status bar item's text as last shown; null = hidden. */
+    statusBar: () => statusBarText,
+    /** How many times the host asked VS Code to rebuild the webview page. */
+    reloads: () => reloads,
     /** Let async work started outside a webview message (Git events) settle. */
     idle: () => host.idle(),
     /** Deliver a message as if the webview page posted it, then let async work settle. */
