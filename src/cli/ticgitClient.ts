@@ -78,7 +78,7 @@ export class TicgitClient {
 
   /** Assigns `email`, or clears the assignee when it is null. */
   async assign(id: string, email: string | null): Promise<void> {
-    await this.exec(email === null ? ["assign", "--clear", "--ticket", id] : ["assign", email, "--ticket", id]);
+    await this.exec(setOrClear("assign", email, id));
   }
 
   async setPoints(id: string, points: string): Promise<void> {
@@ -95,7 +95,7 @@ export class TicgitClient {
   }
 
   async setPriority(id: string, priority: string): Promise<void> {
-    await this.exec(priority.trim() === "" ? ["priority", "--clear", "--ticket", id] : ["priority", priority, "--ticket", id]);
+    await this.exec(setOrClear("priority", priority.trim() === "" ? null : priority, id));
   }
 
   async setMilestone(id: string, milestone: string): Promise<void> {
@@ -104,7 +104,7 @@ export class TicgitClient {
 
   /** Makes `id` a sub-issue of `parent`, or un-parents it when `parent` is null. */
   async setParent(id: string, parent: string | null): Promise<void> {
-    await this.exec(parent === null ? ["subissue", "--clear", "--ticket", id] : ["subissue", parent, "--ticket", id]);
+    await this.exec(setOrClear("subissue", parent, id));
   }
 
   /** `id` depends on `dep` (the blocker). */
@@ -200,4 +200,9 @@ export class TicgitClient {
     }
     return res;
   }
+}
+
+/** `ti <command> <value> --ticket <id>`, or `ti <command> --clear --ticket <id>` when `value` is null. */
+function setOrClear(command: string, value: string | null, id: string): string[] {
+  return value === null ? [command, "--clear", "--ticket", id] : [command, value, "--ticket", id];
 }

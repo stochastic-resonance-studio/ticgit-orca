@@ -1,4 +1,4 @@
-import { accessSync, constants, statSync } from "node:fs";
+import { access, constants, stat } from "node:fs/promises";
 import { homedir } from "node:os";
 import { delimiter } from "node:path";
 import * as vscode from "vscode";
@@ -125,10 +125,10 @@ function createSystemProbe(): SystemProbe {
     pathDirs: () => (process.env.PATH ?? "").split(delimiter),
     home: () => homedir(),
     isWindows: process.platform === "win32",
-    isExecutable(file) {
+    async isExecutable(file) {
       try {
-        if (!statSync(file).isFile()) return false;
-        accessSync(file, constants.X_OK);
+        if (!(await stat(file)).isFile()) return false;
+        await access(file, constants.X_OK);
         return true;
       } catch {
         return false;

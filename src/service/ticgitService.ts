@@ -9,7 +9,7 @@ import { initialState, reduce, type Action, type TicgitState } from "./state";
 export interface ServiceDeps {
   runner: CommandRunner;
   /** Resolved on every load; null when `ti` cannot be found. */
-  binary: () => string | null;
+  binary: () => Promise<string | null>;
   /** False in Restricted Mode: nothing may be spawned. */
   trusted: () => boolean;
   /** Whether the Git extension is enabled; Roots are only meaningful when it is. */
@@ -59,12 +59,10 @@ export class TicgitService {
    * when nothing may run (untrusted, no Root, `ti` missing) or `ti` fails.
    */
   async show(id: string): Promise<Ticket | null> {
-    if (!this.deps.trusted()) return null;
-    const root = this.resolveRoots().activeRoot;
-    const binary = this.deps.binary();
-    if (root === null || binary === null) return null;
+    const target = await this.target();
+    if (target.kind !== "ready") return null;
     try {
-      return await new TicgitClient(this.deps.runner, () => binary, root).show(id);
+      return await target.client.show(id);
     } catch {
       return null;
     }
@@ -78,13 +76,11 @@ export class TicgitService {
    */
   mutate(label: string | undefined, op: (client: TicgitClient) => Promise<void>): Promise<void> {
     this.inflight = this.inflight.then(async () => {
-      if (!this.deps.trusted()) return;
-      const root = this.resolveRoots().activeRoot;
-      if (root === null) return;
-      const binary = this.deps.binary();
-      if (binary === null) return this.report("warning", missingBinary, [this.settingsAction()]);
+      const target = await this.target();
+      if (target.kind === "restricted" || target.kind === "noRoot") return;
+      if (target.kind === "noBinary") return this.report("warning", missingBinary, [this.settingsAction()]);
       try {
-        await op(new TicgitClient(this.deps.runner, () => binary, root));
+        await op(target.client);
       } catch (e) {
         this.reportFailure(e, label);
         await this.load();
@@ -155,27 +151,39 @@ export class TicgitService {
     return { roots, activeRoot, gitDisabled: false };
   }
 
+  /**
+   * Everything a `ti` call needs, or which precondition stopped it: untrusted workspace, no active
+   * Root, or `ti` not found. Roots are resolved before the binary, so a missing Root wins.
+   */
+  private async target(): Promise<Target> {
+    if (!this.deps.trusted()) return { kind: "restricted" };
+    const { roots, activeRoot: root, gitDisabled } = this.resolveRoots();
+    if (root === null) return { kind: "noRoot", roots, gitDisabled };
+    const binary = await this.deps.binary();
+    if (binary === null) return { kind: "noBinary", roots, root, gitDisabled };
+    return { kind: "ready", roots, root, gitDisabled, client: new TicgitClient(this.deps.runner, () => binary, root) };
+  }
+
   private async load(): Promise<void> {
-    if (!this.deps.trusted()) {
+    const target = await this.target();
+    if (target.kind === "restricted") {
       this.dispatch({ type: "restricted" });
       return;
     }
-    const { roots, activeRoot: root, gitDisabled } = this.resolveRoots();
-    if (root === null) {
-      this.dispatch({ type: "rootsChanged", roots, activeRoot: null, gitDisabled });
+    if (target.kind === "noRoot") {
+      this.dispatch({ type: "rootsChanged", roots: target.roots, activeRoot: null, gitDisabled: target.gitDisabled });
       return;
     }
 
-    const binary = this.deps.binary();
-    if (binary === null) {
-      this.dispatch({ type: "loadStarted", roots, activeRoot: root, gitDisabled });
+    const { roots, root, gitDisabled } = target;
+    this.dispatch({ type: "loadStarted", roots, activeRoot: root, gitDisabled });
+    if (target.kind === "noBinary") {
       this.dispatch({ type: "failed", error: "", binaryMissing: true });
       return;
     }
 
-    this.dispatch({ type: "loadStarted", roots, activeRoot: root, gitDisabled });
     try {
-      const client = new TicgitClient(this.deps.runner, () => binary, root);
+      const { client } = target;
       const tickets = await client.list();
       // Saved views are a nice-to-have facet: their failure never fails the load.
       const savedViews = await client.views().catch(() => []);
@@ -206,6 +214,13 @@ export class TicgitService {
     this.listeners.forEach((l) => l());
   }
 }
+
+/** What `target()` resolved: the client to use, or the precondition that failed. */
+type Target =
+  | { kind: "restricted" }
+  | { kind: "noRoot"; roots: readonly string[]; gitDisabled: boolean }
+  | { kind: "noBinary"; roots: readonly string[]; root: string; gitDisabled: boolean }
+  | { kind: "ready"; roots: readonly string[]; root: string; gitDisabled: boolean; client: TicgitClient };
 
 const missingBinary: Message = {
   title: "`ti` not found",

@@ -1,13 +1,13 @@
 import { join } from "node:path";
 
-/** What the locator may ask of the machine; supplied by the host so tests can fake it. */
+/** What the locator may ask of the machine (asynchronously, so the extension host never blocks); supplied by the host so tests can fake it. */
 export interface SystemProbe {
   /** Directories on the process PATH, in order. */
   pathDirs(): readonly string[];
   home(): string | undefined;
   isWindows: boolean;
   /** A regular file that can be executed. */
-  isExecutable(file: string): boolean;
+  isExecutable(file: string): Promise<boolean>;
 }
 
 /**
@@ -16,16 +16,16 @@ export interface SystemProbe {
  * shell's PATH, so `ti` under e.g. `~/.cargo/bin` is invisible to it; the
  * fallbacks bridge that gap. Returns null when `ti` is nowhere to be found.
  */
-export function locateBinary(override: string, system: SystemProbe): string | null {
+export async function locateBinary(override: string, system: SystemProbe): Promise<string | null> {
   const explicit = override.trim();
-  if (explicit && system.isExecutable(explicit)) return explicit;
+  if (explicit && (await system.isExecutable(explicit))) return explicit;
 
   const names = system.isWindows ? ["ti.exe", "ti.bat", "ti"] : ["ti"];
   const dirs = new Set([...system.pathDirs().filter((d) => d.trim() !== ""), ...commonBinDirs(system)]);
   for (const dir of dirs) {
     for (const name of names) {
       const file = join(dir, name);
-      if (system.isExecutable(file)) return file;
+      if (await system.isExecutable(file)) return file;
     }
   }
   return null;

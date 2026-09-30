@@ -98,7 +98,7 @@ function assemble<R extends CommandRunner>(opts: HarnessOptions, runner: R) {
       pathDirs: () => opts.pathDirs ?? [DEFAULT_BIN_DIR],
       home: () => opts.home ?? "/home/user",
       isWindows: false,
-      isExecutable: (file) => executables.includes(file),
+      isExecutable: async (file) => executables.includes(file),
     },
   };
   const host = createTicgitHost({ runner, env });
