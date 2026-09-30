@@ -83,6 +83,17 @@ export function attachBridge(
       case "checkout":
         if (id) onWork(service.mutate("checkout", (c) => c.checkout(id)));
         break;
+      // Sub-issue and Dependency links (ticket `7ec184`). `value` is the other Ticket; a
+      // blank parent un-parents, while a dependency needs one.
+      case "setParent":
+        if (id) onWork(service.mutate(undefined, (c) => c.setParent(id, value.trim() || null)));
+        break;
+      case "addDep":
+        if (id && value.trim()) onWork(service.mutate(undefined, (c) => c.addDependency(id, value.trim())));
+        break;
+      case "removeDep":
+        if (id && value.trim()) onWork(service.mutate(undefined, (c) => c.removeDependency(id, value.trim())));
+        break;
       case "create": {
         // The form rejects a blank title itself; a message that slips past is dropped.
         const title = text(fields?.title).trim();

@@ -79,6 +79,20 @@ export class TicgitClient {
     await this.exec(["milestone", milestone, "--ticket", id]);
   }
 
+  /** Makes `id` a sub-issue of `parent`, or un-parents it when `parent` is null. */
+  async setParent(id: string, parent: string | null): Promise<void> {
+    await this.exec(parent === null ? ["subissue", "--clear", "--ticket", id] : ["subissue", parent, "--ticket", id]);
+  }
+
+  /** `id` depends on `dep` (the blocker). */
+  async addDependency(id: string, dep: string): Promise<void> {
+    await this.exec(["depends", dep, "--ticket", id]);
+  }
+
+  async removeDependency(id: string, dep: string): Promise<void> {
+    await this.exec(["depends", dep, "--remove", "--ticket", id]);
+  }
+
   /** One `ti tag` call adding and/or removing tags. */
   async tag(id: string, add: string[], remove: string[]): Promise<void> {
     await this.exec(["tag", "--ticket", id, ...add, ...(remove.length ? ["--remove", ...remove] : [])]);
