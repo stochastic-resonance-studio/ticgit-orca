@@ -1,3 +1,6 @@
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import type { CommandResult, CommandRunner } from "./commandRunner";
 import { TicgitException } from "./ticgitException";
 import { parseTicketJson, parseTicketList, type Ticket } from "./types";
@@ -46,6 +49,50 @@ export class TicgitClient {
 
   async checkout(id: string): Promise<void> {
     await this.exec(["checkout", id]);
+  }
+
+  async setPriority(id: string, priority: string): Promise<void> {
+    await this.exec(priority.trim() === "" ? ["priority", "--clear", "--ticket", id] : ["priority", priority, "--ticket", id]);
+  }
+
+  async setMilestone(id: string, milestone: string): Promise<void> {
+    await this.exec(["milestone", milestone, "--ticket", id]);
+  }
+
+  /** One `ti tag` call adding and/or removing tags. */
+  async tag(id: string, add: string[], remove: string[]): Promise<void> {
+    await this.exec(["tag", "--ticket", id, ...add, ...(remove.length ? ["--remove", ...remove] : [])]);
+  }
+
+  /** Creates a Ticket; title and description go through a temp file (title, blank line, description). */
+  async newTicket(o: { title: string; description: string; tags: string[]; assigned: string; parent: string }): Promise<void> {
+    await this.withBodyFile(o.title, o.description, (file) =>
+      this.exec([
+        "new",
+        "--file",
+        file,
+        ...(o.tags.length ? ["--tags", o.tags.join(",")] : []),
+        ...(o.assigned ? ["--assigned", o.assigned] : []),
+        ...(o.parent ? ["--subissue", o.parent] : []),
+      ]),
+    );
+  }
+
+  /** Rewrites a Ticket's title and description together, through a temp file. */
+  async edit(id: string, title: string, description: string): Promise<void> {
+    await this.withBodyFile(title, description, (file) => this.exec(["edit", id, "--file", file]));
+  }
+
+  /** Writes `title\n\ndescription` to a private temp file for the duration of `use`. */
+  private async withBodyFile<T>(title: string, description: string, use: (file: string) => Promise<T>): Promise<T> {
+    const dir = await mkdtemp(join(tmpdir(), "ticgit-"));
+    try {
+      const file = join(dir, "body.md");
+      await writeFile(file, `${title}\n\n${description}`, "utf8");
+      return await use(file);
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
   }
 
   /** Run `ti <args>` in the root; throw TicgitException on nonzero exit. */

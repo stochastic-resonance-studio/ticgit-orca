@@ -1,3 +1,4 @@
+import type { TicgitClient } from "../cli/ticgitClient";
 import type { TicgitService } from "../service/ticgitService";
 import type { WebviewPort } from "./webviewPort";
 import { detailMessage, stateMessage } from "./wireState";
@@ -43,6 +44,7 @@ export function attachBridge(
     const id = typeof msg?.id === "string" ? msg.id.trim() : "";
     const value = typeof msg?.value === "string" ? msg.value : "";
     const command = msg?.command;
+    const fields = msg as Record<string, unknown> | null;
     switch (command) {
       case "ready": // page booted: deliver initial state now, then load
         push();
@@ -74,6 +76,25 @@ export function attachBridge(
       case "checkout":
         if (id) onWork(service.mutate("checkout", (c) => c.checkout(id)));
         break;
+      case "create": {
+        // The form rejects a blank title itself; a message that slips past is dropped.
+        const title = text(fields?.title).trim();
+        if (!title) break;
+        const args = {
+          title,
+          description: text(fields?.description).trim(),
+          tags: csv(fields?.tags),
+          assigned: text(fields?.assigned).trim(),
+          parent: text(fields?.parent).trim(),
+        };
+        onWork(service.mutate(undefined, (c) => c.newTicket(args)));
+        break;
+      }
+      case "editBatch": {
+        const op = batchOp(id, fields ?? {});
+        if (op) onWork(service.mutate(undefined, op));
+        break;
+      }
       case "closeDetail":
         drawer = null;
         seq++; // drop any fetch still in flight
@@ -98,5 +119,49 @@ export function attachBridge(
       changes.dispose();
       inbound.dispose();
     },
+  };
+}
+
+const text = (v: unknown): string => (typeof v === "string" ? v : "");
+const has = (v: unknown): v is string => typeof v === "string";
+const csv = (v: unknown): string[] =>
+  text(v)
+    .split(",")
+    .map((s) => s.trim())
+    .filter(Boolean);
+
+/**
+ * Builds one write applying every present field change to a Ticket in a fixed
+ * order: title and description (one `edit`), state, assigned, points, priority,
+ * milestone, then tag adds and removes (one `tag`). An absent key makes no CLI
+ * call. Blank `assigned` and `priority` clear the field; a blank state, points
+ * or milestone is treated as absent, since `ti` would only reject it. The
+ * first failing call stops the batch. Returns null when there is nothing to
+ * run: no Ticket id, no change, or a title/description change with a blank
+ * title (`edit` rewrites both, so the title is required).
+ */
+function batchOp(id: string, ch: Record<string, unknown>): ((c: TicgitClient) => Promise<void>) | null {
+  if (!id) return null;
+  const editsBody = has(ch.title) || has(ch.description);
+  const title = text(ch.title).trim();
+  if (editsBody && !title) return null;
+  const state = text(ch.state).trim();
+  const points = text(ch.points).trim();
+  const milestone = text(ch.milestone).trim();
+  const add = csv(ch.tagsAdd);
+  const remove = csv(ch.tagsRemove);
+  const assigned = has(ch.assigned) ? ch.assigned.trim() : null;
+  const priority = has(ch.priority) ? ch.priority.trim() : null;
+  const steps: Array<(c: TicgitClient) => Promise<void>> = [];
+  if (editsBody) steps.push((c) => c.edit(id, title, text(ch.description).trim()));
+  if (state) steps.push((c) => c.setState(id, state));
+  if (assigned !== null) steps.push((c) => c.assign(id, assigned || null));
+  if (points) steps.push((c) => c.setPoints(id, points));
+  if (priority !== null) steps.push((c) => c.setPriority(id, priority));
+  if (milestone) steps.push((c) => c.setMilestone(id, milestone));
+  if (add.length || remove.length) steps.push((c) => c.tag(id, add, remove));
+  if (steps.length === 0) return null;
+  return async (c) => {
+    for (const step of steps) await step(c);
   };
 }
