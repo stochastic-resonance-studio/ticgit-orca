@@ -74,29 +74,28 @@ export function createTicgitHost(deps: HostDeps) {
         case "reloadView": {
           const reloadable = [...ports].filter((p) => p.reload);
           // A rebuilt page posts `ready`, which reloads the data; with none to rebuild, reload it here.
-          if (reloadable.length === 0) return track(tiOperations.refresh(service));
+          if (reloadable.length === 0) return track(service.refresh());
           reloadable.forEach((p) => p.reload!());
           return Promise.resolve();
         }
+        case "refresh":
+          return track(service.refresh());
         default:
           return track(tiOperations[command](service));
       }
     },
     attach(webview: WebviewPort) {
       ports.add(webview);
-      const bridge = attachBridge(
-        webview,
+      const bridge = attachBridge(webview, {
         service,
-        (p) => pending.push(p),
-        (id) => deps.env.openSetting(id),
-        () => deps.env.manageTrust(),
-        deps.env.config,
-        () => {
+        env: deps.env,
+        onWork: (p) => pending.push(p),
+        takeNewTicketRequest: () => {
           const requested = newTicketPending;
           newTicketPending = false;
           return requested;
         },
-      );
+      });
       return {
         dispose() {
           ports.delete(webview);

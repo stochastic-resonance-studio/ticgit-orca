@@ -1,0 +1,131 @@
+import type { BatchChanges } from "../cli/batchEdit";
+import type { NewTicket, ViewFilters } from "../cli/ticgitClient";
+
+/**
+ * Everything the page can ask of the host, validated and normalised (ids and values trimmed as
+ * each command needs them). Anything else the page posts is not a message: `parseInbound` yields null.
+ */
+export type InboundMessage =
+  | { command: "ready" } // page booted
+  | { command: "refresh" }
+  | { command: "reloadView" } // the error state's Reload button (ticket `4e03a0`)
+  | { command: "focus" } // the page regained focus (bridge.js)
+  | { command: "show"; id: string }
+  | { command: "closeDetail" }
+  | { command: "setState"; id: string; state: string; confirm: string } // `confirm` is a blocked-card warning, or ""
+  | { command: "assign"; id: string; assignee: string | null } // null clears the assignee
+  | { command: "setPoints"; id: string; points: string }
+  | { command: "comment"; id: string; text: string }
+  | { command: "checkout"; id: string }
+  | { command: "setParent"; id: string; parent: string | null } // null un-parents
+  | { command: "addDep"; id: string; dep: string }
+  | { command: "removeDep"; id: string; dep: string }
+  | { command: "create"; ticket: NewTicket }
+  | { command: "editBatch"; id: string; changes: BatchChanges }
+  | { command: "saveView"; name: string; filters: ViewFilters }
+  | { command: "deleteView"; name: string }
+  | { command: "sync" }
+  | { command: "push" }
+  | { command: "importGh" }
+  | { command: "setRoot"; root: string }
+  | { command: "openGitSetting" }
+  | { command: "openTiSetting" }
+  | { command: "manageTrust" };
+
+const isString = (v: unknown): v is string => typeof v === "string";
+const stringOrEmpty = (v: unknown): string => (isString(v) ? v : "");
+const trimmed = (v: unknown): string => stringOrEmpty(v).trim();
+const stringList = (v: unknown): string[] =>
+  stringOrEmpty(v)
+    .split(",")
+    .map((s) => s.trim())
+    .filter(Boolean);
+/** The trimmed string when the field is one (even blank), undefined when absent or not a string. */
+const presentTrimmed = (v: unknown): string | undefined => (isString(v) ? v.trim() : undefined);
+
+/**
+ * The one validating step at the edge: a raw page message to a typed one, or null when it is
+ * malformed, unknown, or lacks what its command needs (a ticket id, a non-blank value, ...). Pure.
+ */
+export function parseInbound(raw: unknown): InboundMessage | null {
+  const f = (typeof raw === "object" && raw !== null ? raw : {}) as Record<string, unknown>;
+  const id = trimmed(f.id);
+  const value = stringOrEmpty(f.value);
+  const val = value.trim();
+  switch (f.command) {
+    case "ready":
+    case "refresh":
+    case "reloadView":
+    case "focus":
+    case "closeDetail":
+    case "sync":
+    case "push":
+    case "importGh":
+    case "openGitSetting":
+    case "openTiSetting":
+    case "manageTrust":
+      return { command: f.command };
+    case "show":
+      return isString(f.id) && f.id !== "" ? { command: "show", id: f.id } : null;
+    // Single-field writes: each needs a ticket id; the value-carrying ones
+    // also need a non-blank value (assign's blank value clears the assignee).
+    case "setState":
+      return id && val ? { command: "setState", id, state: val, confirm: trimmed(f.confirm) } : null;
+    case "assign":
+      return id ? { command: "assign", id, assignee: val || null } : null;
+    case "setPoints":
+      return id && val ? { command: "setPoints", id, points: val } : null;
+    case "comment":
+      return id && val ? { command: "comment", id, text: value } : null;
+    case "checkout":
+      return id ? { command: "checkout", id } : null;
+    // `value` is the other Ticket of a Sub-issue or Dependency link (ticket `7ec184`); a
+    // blank parent un-parents, while a dependency needs one.
+    case "setParent":
+      return id ? { command: "setParent", id, parent: val || null } : null;
+    case "addDep":
+    case "removeDep":
+      return id && val ? { command: f.command, id, dep: val } : null;
+    case "create": {
+      // The form rejects a blank title itself; a message that slips past is dropped.
+      const title = trimmed(f.title);
+      if (!title) return null;
+      const ticket = {
+        title,
+        description: trimmed(f.description),
+        tags: stringList(f.tags),
+        assigned: trimmed(f.assigned),
+        parent: trimmed(f.parent),
+      };
+      return { command: "create", ticket };
+    }
+    case "editBatch": {
+      if (!id) return null;
+      const changes: BatchChanges = {
+        title: isString(f.title) ? f.title : undefined,
+        description: isString(f.description) ? f.description : undefined,
+        state: trimmed(f.state),
+        assigned: presentTrimmed(f.assigned),
+        points: trimmed(f.points),
+        priority: presentTrimmed(f.priority),
+        milestone: trimmed(f.milestone),
+        tagsAdd: stringList(f.tagsAdd),
+        tagsRemove: stringList(f.tagsRemove),
+      };
+      return { command: "editBatch", id, changes };
+    }
+    case "saveView": {
+      // Only the dimensions `ti list` can round-trip; the page drops the rest.
+      const name = trimmed(f.name);
+      if (!name) return null;
+      const filters = { status: trimmed(f.status), tag: trimmed(f.tag), assigned: trimmed(f.assigned), order: trimmed(f.order) };
+      return { command: "saveView", name, filters };
+    }
+    case "deleteView":
+      return val ? { command: "deleteView", name: val } : null;
+    case "setRoot":
+      return isString(f.root) ? { command: "setRoot", root: f.root } : null;
+    default:
+      return null;
+  }
+}

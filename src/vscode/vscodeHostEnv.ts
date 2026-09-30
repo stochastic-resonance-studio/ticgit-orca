@@ -58,14 +58,14 @@ function createStatusBar(context: vscode.ExtensionContext): HostEnv["statusBar"]
 function createNotifications(context: vscode.ExtensionContext): Notifications {
   const channel = vscode.window.createOutputChannel("TicGit");
   context.subscriptions.push(channel);
-  const shower = {
+  const showByLevel = {
     info: (m: string, ...items: string[]) => vscode.window.showInformationMessage(m, ...items),
     warning: (m: string, ...items: string[]) => vscode.window.showWarningMessage(m, ...items),
     error: (m: string, ...items: string[]) => vscode.window.showErrorMessage(m, ...items),
   };
   return {
     show({ level, message, actions }) {
-      void shower[level](message, ...actions.map((a) => a.label)).then((picked) =>
+      void showByLevel[level](message, ...actions.map((a) => a.label)).then((picked) =>
         actions.find((a) => a.label === picked)?.run(),
       );
     },

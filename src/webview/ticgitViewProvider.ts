@@ -1,6 +1,6 @@
 import * as vscode from "vscode";
 import type { WebviewPort } from "../host/webviewPort";
-import { renderPage, webviewOptions, webviewPort } from "./page";
+import { showPage, webviewOptions, webviewPort } from "./page";
 
 /** Serves the forked front end (media/) into a webview and hands its message port to `attach`. */
 export class TicgitViewProvider implements vscode.WebviewViewProvider {
@@ -21,7 +21,7 @@ export class TicgitViewProvider implements vscode.WebviewViewProvider {
   resolveWebviewView(view: vscode.WebviewView): void {
     this.view = view;
     view.webview.options = webviewOptions(this.extensionUri);
-    void renderPage(view.webview, this.extensionUri);
+    showPage(view.webview, this.extensionUri);
     const port = webviewPort(view.webview, this.extensionUri, (listener) => view.onDidChangeVisibility(() => listener(view.visible)));
     const attached = this.attach(port);
     view.onDidDispose(() => {

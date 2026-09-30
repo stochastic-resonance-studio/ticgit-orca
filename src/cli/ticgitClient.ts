@@ -6,6 +6,23 @@ import { TicgitException } from "./ticgitException";
 import { parseSavedViews, type SavedView } from "./savedViews";
 import { parseTicketJson, parseTicketList, type Ticket } from "./types";
 
+/** The `ti list` dimensions a saved view can round-trip; blank means unset. */
+export interface ViewFilters {
+  status?: string;
+  tag?: string;
+  assigned?: string;
+  order?: string;
+}
+
+/** A Ticket to create; blank `assigned` and `parent` mean none. */
+export interface NewTicket {
+  title: string;
+  description: string;
+  tags: string[];
+  assigned: string;
+  parent: string;
+}
+
 /**
  * Typed wrapper over the `ti` CLI. All process access goes through the
  * injected runner; `binary` resolves the executable lazily so a settings
@@ -130,7 +147,7 @@ export class TicgitClient {
    * `ti list`, so first run a `ti list` carrying exactly these filters (no
    * `--all`/`--json`, which would add dimensions to the view), then save.
    */
-  async saveView(name: string, f: { status?: string; tag?: string; assigned?: string; order?: string }): Promise<void> {
+  async saveView(name: string, f: ViewFilters): Promise<void> {
     await this.exec([
       "list",
       ...(f.status ? ["--status", f.status] : []),
@@ -161,7 +178,7 @@ export class TicgitClient {
   }
 
   /** Creates a Ticket; title and description go through a temp file (title, blank line, description). */
-  async newTicket(o: { title: string; description: string; tags: string[]; assigned: string; parent: string }): Promise<void> {
+  async newTicket(o: NewTicket): Promise<void> {
     await this.withBodyFile(o.title, o.description, (file) =>
       this.exec([
         "new",

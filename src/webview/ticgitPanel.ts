@@ -1,6 +1,6 @@
 import * as vscode from "vscode";
 import type { WebviewPort } from "../host/webviewPort";
-import { renderPage, webviewOptions, webviewPort } from "./page";
+import { showPage, webviewOptions, webviewPort } from "./page";
 
 /**
  * The same UI as an editor tab (ticket `bb9d10`), for a wide board. At most one tab: opening
@@ -33,7 +33,7 @@ export class TicgitPanel {
       retainContextWhenHidden: true,
     });
     this.panel = panel;
-    void renderPage(panel.webview, this.extensionUri);
+    showPage(panel.webview, this.extensionUri);
     const port = webviewPort(panel.webview, this.extensionUri, (listener) => panel.onDidChangeViewState(() => listener(panel.visible)));
     const attached = this.attach(port);
     panel.onDidDispose(() => {

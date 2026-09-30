@@ -2,7 +2,7 @@ import type { CommandRunner } from "../cli/commandRunner";
 import { TicgitClient } from "../cli/ticgitClient";
 import { TicgitException } from "../cli/ticgitException";
 import type { Ticket } from "../cli/types";
-import { messageText, successText, syncErrorText, writeErrorText, type Message } from "./messages";
+import { messageText, successText, syncErrorText, writeErrorText, type Message, type OperationLabel } from "./messages";
 import type { NotificationAction, NotificationLevel, Notifications } from "./notifications";
 import { initialState, reduce, type Action, type TicgitState } from "./state";
 
@@ -74,7 +74,7 @@ export class TicgitService {
    * after a partly applied batch). Queued behind any load or write in flight.
    * `label` names the operation for its success message.
    */
-  mutate(label: string | undefined, op: (client: TicgitClient) => Promise<void>): Promise<void> {
+  mutate(label: OperationLabel | undefined, op: (client: TicgitClient) => Promise<void>): Promise<void> {
     this.inflight = this.inflight.then(async () => {
       const target = await this.target();
       if (target.kind === "restricted" || target.kind === "noRoot") return;
@@ -93,12 +93,7 @@ export class TicgitService {
     return this.inflight;
   }
 
-  /** Asks the user a native modal question before a write; true only when they accept. */
-  confirm(message: string, acceptLabel: string): Promise<boolean> {
-    return this.deps.notifications.confirm(message, acceptLabel);
-  }
-
-  private reportFailure(e: unknown, label: string | undefined): void {
+  private reportFailure(e: unknown, label: OperationLabel | undefined): void {
     if (isSpawnMissing(e)) return this.report("warning", missingBinary, [this.settingsAction()]);
     const outputAction: NotificationAction = { label: "Open Output", run: () => this.deps.notifications.showOutput() };
     if (e instanceof TicgitException) {

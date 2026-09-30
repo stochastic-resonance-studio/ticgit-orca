@@ -20,7 +20,7 @@ function pageBody(extensionUri: vscode.Uri): Promise<string> {
 }
 
 /** (Re)builds the page; a fresh nonce makes VS Code reload it even when the markup is the same. */
-export async function renderPage(webview: vscode.Webview, extensionUri: vscode.Uri): Promise<void> {
+async function renderPage(webview: vscode.Webview, extensionUri: vscode.Uri): Promise<void> {
   const media = vscode.Uri.joinPath(extensionUri, "media");
   const uri = (file: string) => webview.asWebviewUri(vscode.Uri.joinPath(media, file)).toString();
   webview.html = pageHtml({
@@ -31,6 +31,26 @@ export async function renderPage(webview: vscode.Webview, extensionUri: vscode.U
     body: await pageBody(extensionUri),
   });
 }
+
+/**
+ * Builds the page without waiting. A failed asset read shows a minimal error page and a native error
+ * message (the Reload View command retries), instead of leaving an empty view and an unhandled rejection.
+ */
+export function showPage(webview: vscode.Webview, extensionUri: vscode.Uri): void {
+  renderPage(webview, extensionUri).catch((e) => {
+    const reason = e instanceof Error ? e.message : String(e);
+    webview.html = pageHtml({
+      cspSource: webview.cspSource,
+      nonce: "",
+      cssUris: [],
+      scriptUris: [],
+      body: `<p>TicGit couldn't load its view: ${escapeHtml(reason)}</p><p>Run "TicGit: Reload View" to retry.</p>`,
+    });
+    void vscode.window.showErrorMessage(`TicGit: Couldn't load the view. ${reason}`);
+  });
+}
+
+const escapeHtml = (text: string): string => text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 
 /**
  * The bridge's view of a webview: what the sidebar view and the editor tab share. `onDidChangeVisibility`
@@ -45,6 +65,6 @@ export function webviewPort(
     postMessage: (message) => webview.postMessage(message),
     onDidReceiveMessage: (listener) => webview.onDidReceiveMessage(listener),
     onDidChangeVisibility,
-    reload: () => void renderPage(webview, extensionUri),
+    reload: () => showPage(webview, extensionUri),
   };
 }
