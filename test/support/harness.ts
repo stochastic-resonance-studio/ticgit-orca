@@ -2,7 +2,7 @@ import { createTicgitHost } from "../../src/host/ticgitHost";
 import type { HostEnv, NotificationAction, NotificationLevel } from "../../src/host/hostEnv";
 import type { HostCommand } from "../../src/host/commands";
 import type { WebviewPort } from "../../src/host/webviewPort";
-import { FakeCommandRunner, type Reply, type Invocation } from "./fakeCommandRunner";
+import { FakeCommandRunner, type ScriptReply, type Invocation } from "./fakeCommandRunner";
 
 export interface HarnessOptions {
   /** Root the fake Git API reports; null = no Root available. Shorthand for `roots`. */
@@ -27,7 +27,7 @@ export interface HarnessOptions {
   confirmAnswer?: boolean;
   /** No webview is attached at first (sidebar never opened); `showView()` attaches it. */
   hidden?: boolean;
-  script: (inv: Invocation) => Reply;
+  script: (inv: Invocation) => ScriptReply;
 }
 
 export const DEFAULT_BIN_DIR = "/opt/bin";
@@ -91,25 +91,11 @@ export function createHarness(opts: HarnessOptions) {
   };
   const host = createTicgitHost({ runner, env });
 
-  const posted: any[] = [];
-  const listeners: Array<(msg: unknown) => void> = [];
-  const visibilityListeners: Array<(visible: boolean) => void> = [];
-  let reloads = 0;
-  const webview: WebviewPort = {
-    reload: () => void reloads++,
-    onDidChangeVisibility: (l) => {
-      visibilityListeners.push(l);
-      return { dispose: () => visibilityListeners.splice(visibilityListeners.indexOf(l), 1) };
-    },
-    postMessage: (msg) => {
-      posted.push(msg);
-      return Promise.resolve(true);
-    },
-    onDidReceiveMessage: (l) => {
-      listeners.push(l);
-      return { dispose: () => listeners.splice(listeners.indexOf(l), 1) };
-    },
-  };
+  const primary = createFakePort();
+  const posted = primary.posted;
+  const webview = primary.port;
+  const visibilityListeners = primary.visibilityListeners;
+  const listeners = primary.listeners;
   let attached: { dispose(): void } | null = opts.hidden ? null : host.attach(webview);
 
   return {
@@ -171,6 +157,31 @@ export function createHarness(opts: HarnessOptions) {
     detach: () => attached?.dispose(),
     /** The view is opened for the first time: VS Code hands the host its webview. */
     showView: () => void (attached ??= host.attach(webview)),
+    /**
+     * A second page (the editor tab) is attached to the same host, as `Open in Editor` does.
+     * It behaves like the first: its own posted messages, inbound messages and lifecycle.
+     */
+    openPort() {
+      const page = createFakePort();
+      const attachedPort = host.attach(page.port);
+      return {
+        posted: page.posted,
+        stateMessages: () => page.posted.filter((m) => m.command === "state").map((m) => m.state),
+        configMessages: () => page.posted.filter((m) => m.command === "config").map((m) => m.config),
+        /** Deliver a message as if this page posted it, then let async work settle. */
+        async send(msg: unknown) {
+          page.listeners.slice().forEach((l) => l(msg));
+          await host.idle();
+        },
+        async setVisible(visible: boolean) {
+          page.visibilityListeners.slice().forEach((l) => l(visible));
+          await host.idle();
+        },
+        reloads: () => page.reloads(),
+        /** The tab is closed: the host stops talking to it. */
+        detach: () => attachedPort.dispose(),
+      };
+    },
     /** The extension finished activating: the first load runs and the status bar fills. */
     async start() {
       host.start();
@@ -184,7 +195,7 @@ export function createHarness(opts: HarnessOptions) {
     /** The status bar item's text as last shown; null = hidden. */
     statusBar: () => statusBarText,
     /** How many times the host asked VS Code to rebuild the webview page. */
-    reloads: () => reloads,
+    reloads: () => primary.reloads(),
     /** Let async work started outside a webview message (Git events) settle. */
     idle: () => host.idle(),
     /** Deliver a message as if the webview page posted it, then let async work settle. */
@@ -195,6 +206,30 @@ export function createHarness(opts: HarnessOptions) {
     stateMessages: () => posted.filter((m) => m.command === "state").map((m) => m.state),
     lastState: () => posted.filter((m) => m.command === "state").at(-1)?.state,
   };
+}
+
+/** A fake webview: records what the host posts, lets tests deliver page messages. */
+function createFakePort() {
+  const posted: any[] = [];
+  const listeners: Array<(msg: unknown) => void> = [];
+  const visibilityListeners: Array<(visible: boolean) => void> = [];
+  let reloads = 0;
+  const port: WebviewPort = {
+    reload: () => void reloads++,
+    onDidChangeVisibility: (l) => {
+      visibilityListeners.push(l);
+      return { dispose: () => void visibilityListeners.splice(visibilityListeners.indexOf(l), 1) };
+    },
+    postMessage: (msg) => {
+      posted.push(msg);
+      return Promise.resolve(true);
+    },
+    onDidReceiveMessage: (l) => {
+      listeners.push(l);
+      return { dispose: () => void listeners.splice(listeners.indexOf(l), 1) };
+    },
+  };
+  return { port, posted, listeners, visibilityListeners, reloads: () => reloads };
 }
 
 /** Fake `vscode.git`: a mutable repository list plus the change event. */

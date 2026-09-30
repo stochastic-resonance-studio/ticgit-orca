@@ -8,6 +8,9 @@ export interface Invocation {
 
 export type Reply = CommandResult | Error;
 
+/** A script may answer later, to hold a call in flight. */
+export type ScriptReply = Reply | Promise<Reply>;
+
 /**
  * The read-only probes that ride along with every load: the saved-views listing,
  * the `git config` lookups (`user.email`, the meta-remote flag), the `gh --version`
@@ -30,12 +33,12 @@ export class FakeCommandRunner implements CommandRunner {
     return this.all.filter((i) => !isProbe(i));
   }
 
-  constructor(private script: (inv: Invocation) => Reply) {}
+  constructor(private script: (inv: Invocation) => ScriptReply) {}
 
   async run(exe: string, args: string[], cwd: string): Promise<CommandResult> {
     const inv = { exe, args, cwd };
     this.all.push(inv);
-    const reply = this.script(inv);
+    const reply = await this.script(inv);
     if (reply instanceof Error) throw reply;
     return reply;
   }

@@ -3,6 +3,7 @@ import { RealCommandRunner } from "./cli/commandRunner";
 import type { HostCommand } from "./host/commands";
 import { createTicgitHost } from "./host/ticgitHost";
 import { createVscodeHostEnv } from "./vscode/vscodeHostEnv";
+import { TicgitPanel } from "./webview/ticgitPanel";
 import { TicgitViewProvider } from "./webview/ticgitViewProvider";
 
 export async function activate(context: vscode.ExtensionContext): Promise<void> {
@@ -19,6 +20,9 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     }),
   );
 
+  const panel = new TicgitPanel(context.extensionUri, (webview) => host.attach(webview));
+  context.subscriptions.push({ dispose: () => panel.dispose() });
+
   // Palette commands map one-to-one onto host commands (no default keybindings, ticket `4e03a0`).
   const register = (id: string, run: () => unknown) => context.subscriptions.push(vscode.commands.registerCommand(id, run));
   const hostCommand = (id: string, command: HostCommand) => register(id, () => host.execute(command));
@@ -32,8 +36,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     await host.execute("newTicket"); // queued or posted first, so a view opened by the reveal finds it
     await revealView();
   });
-  // Stub until the editor tab lands (ticket `bb9d10`); registered so the command already exists.
-  register("ticgit.openInEditor", () => vscode.window.showInformationMessage("TicGit: Open in Editor is not available yet."));
+  register("ticgit.openInEditor", () => panel.open()); // the same UI as an editor tab (ticket `bb9d10`)
   // The status bar item's click.
   register("ticgit.toggleView", () => (provider.visible ? vscode.commands.executeCommand("workbench.action.closeSidebar") : revealView()));
 

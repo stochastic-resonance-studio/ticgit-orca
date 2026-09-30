@@ -11,7 +11,7 @@ import { detailMessage, stateMessage } from "./wireState";
  * service operations and mirrors every state change back as a `state` message.
  */
 export function attachBridge(
-  webview: WebviewPort,
+  port: WebviewPort,
   service: TicgitService,
   onWork: (p: Promise<unknown>) => void,
   openSetting: (id: string) => void,
@@ -20,6 +20,13 @@ export function attachBridge(
   /** Consumes a New Ticket command issued before this page existed (ticket `4e03a0`); true at most once. */
   takeNewTicketRequest: () => boolean,
 ) {
+  // Once disposed (view or editor tab closed) nothing more is posted, even by work still in flight.
+  let disposed = false;
+  const webview: WebviewPort = {
+    ...port,
+    postMessage: (message) => (disposed ? Promise.resolve(false) : port.postMessage(message)),
+  };
+
   // The open drawer: which Ticket in which Root, plus a sequence number so a
   // slow `show` never overwrites a newer one (or lands after the drawer closed).
   let drawer: { id: string; root: string | null } | null = null;
@@ -196,6 +203,7 @@ export function attachBridge(
 
   return {
     dispose() {
+      disposed = true;
       changes.dispose();
       configChanges.dispose();
       inbound.dispose();
