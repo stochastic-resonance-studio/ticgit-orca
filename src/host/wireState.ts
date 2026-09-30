@@ -1,5 +1,5 @@
-import type { Ticket } from "../cli/types";
-import { openCount, type TicgitState } from "../service/state";
+import { countOpen, type Ticket } from "../cli/types";
+import type { TicgitState } from "../service/state";
 
 /** Ticket in the shape the webview front end consumes (kept from the JetBrains bridge). */
 function wireTicket(t: Ticket) {
@@ -33,7 +33,7 @@ export function stateMessage(state: TicgitState) {
       binaryMissing: state.binaryMissing,
       error: state.error,
       loading: state.loading,
-      openCount: openCount(state),
+      openCount: countOpen(state.tickets),
     },
   };
 }

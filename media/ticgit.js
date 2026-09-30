@@ -822,7 +822,7 @@
   }
   function renderBanner() {
     var b = el('banner'); if (!b) return;
-    if (state.binaryMissing) b.textContent = 'ti not found — set its path in Settings › Tools › TicGit UI';
+    if (state.binaryMissing) b.textContent = 'ti not found — install TicGit and make sure `ti` is on your PATH';
     else if (state.error) b.textContent = state.error;
     else b.textContent = '';
   }

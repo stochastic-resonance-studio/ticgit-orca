@@ -100,7 +100,7 @@ describe("refresh through the webview bridge", () => {
     expect(h.lastState().binaryMissing).toBe(true);
   });
 
-  it("runs nothing when no folder is open", async () => {
+  it("runs nothing when there is no Root", async () => {
     const h = createHarness({ root: null, script: () => ok("[]") });
 
     await h.send({ command: "refresh" });

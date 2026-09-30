@@ -6,6 +6,7 @@ import { TicgitViewProvider } from "./webview/ticgitViewProvider";
 export function activate(context: vscode.ExtensionContext): void {
   const host = createTicgitHost({
     runner: new RealCommandRunner(),
+    // Hard-wired to the first workspace folder; ticket `4c5480` replaces it.
     env: { workspaceRoot: () => vscode.workspace.workspaceFolders?.[0]?.uri.fsPath },
   });
 

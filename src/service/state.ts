@@ -1,4 +1,4 @@
-import { countOpen, type Ticket } from "../cli/types";
+import type { Ticket } from "../cli/types";
 
 /** Immutable snapshot of what the webview renders. Replaced, never mutated. */
 export interface TicgitState {
@@ -37,5 +37,3 @@ export function reduce(state: TicgitState, action: Action): TicgitState {
       return { ...state, tickets: [], loading: false, error: action.error, binaryMissing: action.binaryMissing };
   }
 }
-
-export const openCount = (state: TicgitState): number => countOpen(state.tickets);

@@ -21,7 +21,6 @@ export function createTicgitHost(deps: HostDeps) {
   let pending: Promise<unknown>[] = [];
 
   return {
-    service,
     attach(webview: WebviewPort) {
       return attachBridge(webview, service, (p) => pending.push(p));
     },

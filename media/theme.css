@@ -4,9 +4,9 @@
  * theme, so the page follows live with no host work or reload.
  */
 :root {
-  --ground: var(--vscode-editor-background);
-  --panel: var(--vscode-sideBar-background, var(--vscode-editor-background));
-  --panel-2: color-mix(in srgb, var(--panel), var(--fg) 4%);
+  --ground: var(--vscode-sideBar-background, var(--vscode-editor-background));
+  --panel: color-mix(in srgb, var(--ground), var(--fg) 3%);
+  --panel-2: color-mix(in srgb, var(--ground), var(--fg) 6%);
   --border: var(--vscode-panel-border, color-mix(in srgb, var(--fg), transparent 85%));
   --border-strong: color-mix(in srgb, var(--border), var(--fg) 18%);
   --fg: var(--vscode-foreground);

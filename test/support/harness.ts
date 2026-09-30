@@ -4,7 +4,7 @@ import type { WebviewPort } from "../../src/host/webviewPort";
 import { FakeCommandRunner, type Reply, type Invocation } from "./fakeCommandRunner";
 
 export interface HarnessOptions {
-  /** First workspace folder the fake `vscode` surface reports; null = no folder open. */
+  /** Root the fake `vscode` surface reports; null = no Root available. */
   root?: string | null;
   script: (inv: Invocation) => Reply;
 }
