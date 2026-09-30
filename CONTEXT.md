@@ -1,0 +1,21 @@
+# TicGit for VS Code
+
+A VS Code front end for TicGit, the git-native ticket system. Ports the JetBrains "TicGit UI" plugin; the `ti` CLI stays the source of truth for tickets.
+
+## Language
+
+**Ticket**:
+A unit of tracked work stored in the repository's git metadata and read and written only through `ti`.
+_Avoid_: Issue, task (except "sub-issue", the `ti` term for a child Ticket)
+
+**State**:
+The precise lifecycle value of a Ticket (`new`, `assigned`, `in-progress`, `blocked`, `review`, `resolved`, `wontfix`, `duplicate`, `invalid`). Users change it.
+_Avoid_: Status (a different concept), stage
+
+**Status**:
+The coarse open/closed value `ti` assigns to a Ticket from its State. Users filter by it but never set it directly.
+_Avoid_: State (a different concept), category
+
+**Root**:
+A git repository the extension operates on, as reported by VS Code's built-in Git extension. A workspace can have several.
+_Avoid_: Repo root, workspace folder, project
