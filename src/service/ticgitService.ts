@@ -1,6 +1,7 @@
 import type { CommandRunner } from "../cli/commandRunner";
 import { TicgitClient } from "../cli/ticgitClient";
 import { TicgitException } from "../cli/ticgitException";
+import type { Ticket } from "../cli/types";
 import { initialState, reduce, type Action, type TicgitState } from "./state";
 
 export interface ServiceDeps {
@@ -37,6 +38,22 @@ export class TicgitService {
   refresh(): Promise<void> {
     this.inflight = this.inflight.then(() => this.load());
     return this.inflight;
+  }
+
+  /**
+   * Fetches one Ticket fresh from `ti show` in the active Root. Resolves null
+   * when nothing may run (untrusted, no Root, `ti` missing) or `ti` fails.
+   */
+  async show(id: string): Promise<Ticket | null> {
+    if (!this.deps.trusted()) return null;
+    const root = this.resolveRoots().activeRoot;
+    const binary = this.deps.binary();
+    if (root === null || binary === null) return null;
+    try {
+      return await new TicgitClient(this.deps.runner, () => binary, root).show(id);
+    } catch {
+      return null;
+    }
   }
 
   /** Switches the active Root to one Git reports, then reloads; unknown paths are ignored. */

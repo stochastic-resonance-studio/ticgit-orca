@@ -64,6 +64,11 @@ function parseTicket(raw: any): Ticket {
   };
 }
 
+/** One Ticket from `ti show --json`. */
+export function parseTicketJson(text: string): Ticket {
+  return parseTicket(JSON.parse(text));
+}
+
 export function parseTicketList(text: string): Ticket[] {
   const raw = JSON.parse(text);
   if (!Array.isArray(raw)) throw new Error("expected a JSON array of tickets from `ti list`");

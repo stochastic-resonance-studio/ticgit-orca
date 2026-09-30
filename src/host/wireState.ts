@@ -39,3 +39,8 @@ export function stateMessage(state: TicgitState) {
     },
   };
 }
+
+/** The drawer's content; `null` when the Ticket could not be fetched. */
+export function detailMessage(ticket: Ticket | null) {
+  return { command: "detail", ticket: ticket === null ? null : wireTicket(ticket) };
+}

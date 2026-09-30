@@ -1180,6 +1180,7 @@
   }
   function hideDetailOverlay() {
     boardDetailOpen = false;
+    post({ command: 'closeDetail' }); // the host stops refreshing the drawer
     var o = el('detailOverlay'); if (o) o.classList.add('hidden');
     if (detailTrap && o) { o.removeEventListener('keydown', detailTrap); detailTrap = null; }
     if (restoreFocusTo && restoreFocusTo.focus) restoreFocusTo.focus();

@@ -1,6 +1,6 @@
 import type { CommandResult, CommandRunner } from "./commandRunner";
 import { TicgitException } from "./ticgitException";
-import { parseTicketList, type Ticket } from "./types";
+import { parseTicketJson, parseTicketList, type Ticket } from "./types";
 
 /**
  * Typed wrapper over the `ti` CLI. All process access goes through the
@@ -19,6 +19,11 @@ export class TicgitClient {
     // `ti list` hides sub-issues by default; the webview needs them to nest the tree.
     const res = await this.exec(["list", "--all", "--subissues", "--json"]);
     return parseTicketList(res.stdout);
+  }
+
+  async show(id: string): Promise<Ticket> {
+    const res = await this.exec(["show", id, "--json"]);
+    return parseTicketJson(res.stdout);
   }
 
   /** Run `ti <args>` in the root; throw TicgitException on nonzero exit. */
