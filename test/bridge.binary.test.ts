@@ -28,12 +28,24 @@ describe("ti binary location through the webview bridge", () => {
     expect(h.runner.invocations.map((i) => i.exe)).toEqual([DEFAULT_TI]);
   });
 
-  it("falls back to PATH when the setting does not point at an executable", async () => {
-    const h = createHarness({ binaryPath: "/custom/missing", script });
+  it("reports ti as missing, not another ti from PATH, when the setting is not an executable", async () => {
+    const h = createHarness({ binaryPath: "/custom/missing", pathDirs: ["/opt/bin"], executables: [DEFAULT_TI], script });
 
     await h.send({ command: "refresh" });
 
-    expect(h.runner.invocations.map((i) => i.exe)).toEqual([DEFAULT_TI]);
+    expect(h.runner.invocations).toEqual([]);
+    expect(h.lastState()).toMatchObject({ binaryMissing: true, loading: false, tickets: [] });
+  });
+
+  it("does not run a write with another ti when the setting is not an executable, and points at the setting", async () => {
+    const h = createHarness({ binaryPath: "/custom/missing", executables: [DEFAULT_TI], script });
+
+    await h.send({ command: "comment", id: "abc", value: "hi" });
+
+    expect(h.runner.invocations).toEqual([]);
+    expect(h.notifications()).toEqual([
+      { level: "warning", message: expect.stringContaining("not found"), buttons: ["Open Settings"] },
+    ]);
   });
 
   it("searches PATH directories in order", async () => {

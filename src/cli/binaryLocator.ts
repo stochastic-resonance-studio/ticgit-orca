@@ -11,14 +11,16 @@ export interface SystemProbe {
 }
 
 /**
- * Finds `ti`: the user's binary-path setting first, then PATH, then common
- * install directories. A GUI-launched VS Code does not inherit the login
+ * Finds `ti`: the user's binary-path setting, else PATH, else common install
+ * directories. A setting that is filled in but not an executable is an error
+ * (null, "ti not found"), never a reason to quietly run some other `ti`: the
+ * user asked for that one. A GUI-launched VS Code does not inherit the login
  * shell's PATH, so `ti` under e.g. `~/.cargo/bin` is invisible to it; the
  * fallbacks bridge that gap. Returns null when `ti` is nowhere to be found.
  */
 export async function locateBinary(override: string, system: SystemProbe): Promise<string | null> {
   const explicit = override.trim();
-  if (explicit && (await system.isExecutable(explicit))) return explicit;
+  if (explicit) return (await system.isExecutable(explicit)) ? explicit : null;
 
   const names = system.isWindows ? ["ti.exe", "ti.bat", "ti"] : ["ti"];
   const dirs = new Set([...system.pathDirs().filter((d) => d.trim() !== ""), ...commonBinDirs(system)]);
