@@ -5,6 +5,10 @@
   "version": "0.0.1",
   "publisher": "scual",
   "private": true,
+  "repository": {
+    "type": "git",
+    "url": "https://gitlab.com/Scual/ticgit-vscode.git"
+  },
   "engines": {
     "vscode": "^1.90.0"
   },
