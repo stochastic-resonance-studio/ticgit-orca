@@ -2,7 +2,7 @@
 
 A VS Code front end for TicGit, the git-native ticket system: ticket list, kanban board, detail drawer, filters, sub-issue tree, dependencies, saved views, sync. It ports the JetBrains "TicGit UI" plugin. The `ti` CLI stays the single source of truth; the extension never reads or writes ticket storage itself.
 
-Vocabulary (Ticket, State, Status, Root) is in [`CONTEXT.md`](CONTEXT.md). Two deliberate architecture decisions are in [`docs/adr/`](docs/adr/).
+Vocabulary (Ticket, State, Status, Root) is in [`CONTEXT.md`](CONTEXT.md). Two deliberate architecture decisions are in [`docs/adr/`](docs/adr/). Upstream sync point with the JetBrains plugin is tracked in [`docs/jetbrains-sync.md`](docs/jetbrains-sync.md).
 
 ## Requirements
 
@@ -66,7 +66,7 @@ Open `/tmp/ticgit-demo` in the development window (or your normal window if you 
 
 ## What to check by hand
 
-Automated tests cover the extension host. The web page (list, board, drawer, forms) is forked from the JetBrains plugin and is not unit tested, so click through it:
+Automated tests cover the extension host. The web page (list, board, drawer, forms) is forked from the JetBrains plugin ([sync status](docs/jetbrains-sync.md)) and is not unit tested, so click through it:
 
 - List shows Tickets; toggle Open / Closed / All; search; sort; assignee ("Me") and tag filters.
 - Open a Ticket: drawer shows description, metadata, comments. Change State, assign, set points, add a comment, check it out.

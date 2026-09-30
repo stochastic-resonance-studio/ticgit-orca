@@ -6,3 +6,7 @@ The VS Code extension copies the JetBrains plugin's `ticgit.html/.css/.js` webvi
 
 - Shared `ticgit-webui` package consumed by both plugins: rejected, it requires restructuring the JetBrains repo and coupling release cycles.
 - This repo as source of truth with JetBrains pulling from it: rejected for the same coupling.
+
+## Sync Point
+
+The current synchronization status with the JetBrains upstream repository, delta inspection commands, and list of unported features are documented in [`docs/jetbrains-sync.md`](../jetbrains-sync.md).
