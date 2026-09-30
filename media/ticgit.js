@@ -56,7 +56,7 @@
   }
 
   var state = {
-    tickets: [], roots: [], activeRoot: '', filters: {},
+    tickets: [], roots: [], activeRoot: '', gitDisabled: false, filters: {},
     binaryMissing: false, error: '', loading: false,
     selectedId: null, detailTicket: null,
     metaRemoteConfigured: true, ghAvailable: true, currentUser: ''
@@ -1331,7 +1331,19 @@
     hideDelViewOverlay();
   }
 
+  // Git disabled (ADR-0002): no Roots can be found, so the whole UI gives way to
+  // an empty state whose button opens the `git.enabled` setting.
+  function renderGitOff() {
+    var off = !!state.gitDisabled;
+    el('gitOff').classList.toggle('hidden', !off);
+    ['toolbar', 'banner', 'subtreeCrumb', 'layout', 'board', 'boardModes'].forEach(function (id) {
+      el(id).classList.toggle('git-off', off);
+    });
+    return off;
+  }
+
   function render() {
+    if (renderGitOff()) return;
     renderBanner(); renderRoots(); renderStatusSeg(); renderViewSeg(); renderToolbarHints(); renderFacets(); renderFilterBadge(); renderSubtreeCrumb();
     var boardMode = view.mode === 'board';
     el('layout').classList.toggle('hidden', boardMode);
@@ -1428,6 +1440,7 @@
   var searchTimer = null;
 
   document.addEventListener('DOMContentLoaded', function () {
+    el('btnGitSetting').onclick = function () { post({ command: 'openGitSetting' }); };
     el('btnRefresh').onclick = function () { post({ command: 'refresh' }); };
     el('btnNew').onclick = function () { openCreate(); };
     el('btnFilters').onclick = function (e) { e.stopPropagation(); openDropdown(el('filterPanel'), el('btnFilters')); };

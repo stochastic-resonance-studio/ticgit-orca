@@ -30,6 +30,7 @@ export function stateMessage(state: TicgitState) {
       tickets: state.tickets.map(wireTicket),
       roots: state.roots,
       activeRoot: state.activeRoot ?? "",
+      gitDisabled: state.gitDisabled,
       binaryMissing: state.binaryMissing,
       error: state.error,
       loading: state.loading,

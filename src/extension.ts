@@ -1,14 +1,15 @@
 import * as vscode from "vscode";
 import { RealCommandRunner } from "./cli/commandRunner";
 import { createTicgitHost } from "./host/ticgitHost";
+import { createVscodeHostEnv } from "./vscode/vscodeHostEnv";
 import { TicgitViewProvider } from "./webview/ticgitViewProvider";
 
-export function activate(context: vscode.ExtensionContext): void {
+export async function activate(context: vscode.ExtensionContext): Promise<void> {
   const host = createTicgitHost({
     runner: new RealCommandRunner(),
-    // Hard-wired to the first workspace folder; ticket `4c5480` replaces it.
-    env: { workspaceRoot: () => vscode.workspace.workspaceFolders?.[0]?.uri.fsPath },
+    env: await createVscodeHostEnv(context),
   });
+  context.subscriptions.push({ dispose: () => host.dispose() });
 
   context.subscriptions.push(
     vscode.window.registerWebviewViewProvider(

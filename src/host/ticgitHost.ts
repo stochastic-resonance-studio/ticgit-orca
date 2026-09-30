@@ -16,13 +16,19 @@ export function createTicgitHost(deps: HostDeps) {
   const service = new TicgitService({
     runner: deps.runner,
     binary: deps.binary ?? (() => "ti"),
-    root: () => deps.env.workspaceRoot(),
+    gitEnabled: () => deps.env.git.enabled(),
+    roots: () => deps.env.git.roots(),
   });
   let pending: Promise<unknown>[] = [];
+  // Live Root discovery: repositories opening/closing and Git being toggled.
+  const gitWatch = deps.env.git.onDidChange(() => void pending.push(service.rootsChanged()));
 
   return {
     attach(webview: WebviewPort) {
-      return attachBridge(webview, service, (p) => pending.push(p));
+      return attachBridge(webview, service, (p) => pending.push(p), (id) => deps.env.openSetting(id));
+    },
+    dispose() {
+      gitWatch.dispose();
     },
     /** Resolves once all work started by webview messages has finished (tests). */
     async idle() {

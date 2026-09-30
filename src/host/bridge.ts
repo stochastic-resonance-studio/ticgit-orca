@@ -6,12 +6,18 @@ import { stateMessage } from "./wireState";
  * Connects one webview to the host service: maps inbound page messages to
  * service operations and mirrors every state change back as a `state` message.
  */
-export function attachBridge(webview: WebviewPort, service: TicgitService, onWork: (p: Promise<unknown>) => void) {
+export function attachBridge(
+  webview: WebviewPort,
+  service: TicgitService,
+  onWork: (p: Promise<unknown>) => void,
+  openSetting: (id: string) => void,
+) {
   const push = () => void webview.postMessage(stateMessage(service.state));
   const changes = service.onDidChange(push);
 
   const inbound = webview.onDidReceiveMessage((raw) => {
-    const command = (raw as { command?: unknown } | null)?.command;
+    const msg = raw as { command?: unknown; root?: unknown } | null;
+    const command = msg?.command;
     switch (command) {
       case "ready": // page booted: deliver initial state now, then load
         push();
@@ -19,6 +25,12 @@ export function attachBridge(webview: WebviewPort, service: TicgitService, onWor
         break;
       case "refresh":
         onWork(service.refresh());
+        break;
+      case "setRoot":
+        if (typeof msg?.root === "string") onWork(service.setRoot(msg.root));
+        break;
+      case "openGitSetting": // the Git-disabled empty state's button (ADR-0002)
+        openSetting("git.enabled");
         break;
     }
   });
