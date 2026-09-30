@@ -37,7 +37,11 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     await revealView();
   });
   register("ticgit.openInEditor", () => panel.open()); // the same UI as an editor tab (ticket `bb9d10`)
-  // The status bar item's click.
+  // The status bar item's click: reveal the view when hidden, else hide it. VS Code has no API that hides
+  // one view: a view's own `ticgit.view.removeView` action is refused by VS Code's UI for the only view in a
+  // container (and would drop the Activity Bar icon), and a container cannot be closed by id. While the
+  // view is visible in the sidebar, the sidebar shows only the TicGit container (one container at a time),
+  // so closing the sidebar hides exactly the TicGit view, which is the narrowest correct behavior.
   register("ticgit.toggleView", () => (provider.visible ? vscode.commands.executeCommand("workbench.action.closeSidebar") : revealView()));
 
   host.start();
