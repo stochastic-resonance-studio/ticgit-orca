@@ -1,0 +1,50 @@
+[
+  {
+    "id": "a1b2c3d4-0000-4000-8000-000000000001",
+    "title": "Fix crash on startup",
+    "description": "App crashes when config is missing.",
+    "spec": null,
+    "status": "open",
+    "state": "in-progress",
+    "assigned": "you@example.com",
+    "closed_by": null,
+    "priority": 2,
+    "points": "3",
+    "milestone": "v1.0",
+    "code": null,
+    "parent": null,
+    "children": [],
+    "depends_on": [],
+    "blocks": [],
+    "tags": ["bug", "cli"],
+    "meta": {},
+    "comments": [],
+    "created_at": "2026-09-20T10:00:00Z",
+    "created_by": "you@example.com"
+  },
+  {
+    "id": "e5f6a7b8-0000-4000-8000-000000000002",
+    "title": "Add docs",
+    "description": null,
+    "spec": null,
+    "status": "closed",
+    "state": "resolved",
+    "assigned": null,
+    "closed_by": "you@example.com",
+    "priority": null,
+    "points": null,
+    "milestone": null,
+    "code": null,
+    "parent": null,
+    "children": [],
+    "depends_on": [],
+    "blocks": [],
+    "tags": [],
+    "meta": {},
+    "comments": [
+      { "author": "you@example.com", "at": "2026-09-21T09:00:00Z", "body": "done" }
+    ],
+    "created_at": "2026-09-19T08:00:00Z",
+    "created_by": "you@example.com"
+  }
+]

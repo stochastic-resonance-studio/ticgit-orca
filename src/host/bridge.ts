@@ -1,0 +1,32 @@
+import type { TicgitService } from "../service/ticgitService";
+import type { WebviewPort } from "./webviewPort";
+import { stateMessage } from "./wireState";
+
+/**
+ * Connects one webview to the host service: maps inbound page messages to
+ * service operations and mirrors every state change back as a `state` message.
+ */
+export function attachBridge(webview: WebviewPort, service: TicgitService, track: (p: Promise<unknown>) => void) {
+  const push = () => void webview.postMessage(stateMessage(service.state));
+  const changes = service.onDidChange(push);
+
+  const inbound = webview.onDidReceiveMessage((raw) => {
+    const command = (raw as { command?: unknown } | null)?.command;
+    switch (command) {
+      case "ready": // page booted: deliver initial state now, then load
+        push();
+        track(service.refresh());
+        break;
+      case "refresh":
+        track(service.refresh());
+        break;
+    }
+  });
+
+  return {
+    dispose() {
+      changes.dispose();
+      inbound.dispose();
+    },
+  };
+}

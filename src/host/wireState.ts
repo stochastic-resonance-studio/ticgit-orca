@@ -1,0 +1,39 @@
+import type { Ticket } from "../cli/types";
+import { openCount, type TicgitState } from "../service/state";
+
+/** Ticket in the shape the webview front end consumes (kept from the JetBrains bridge). */
+function wireTicket(t: Ticket) {
+  return {
+    id: t.id,
+    title: t.title,
+    description: t.description,
+    state: t.state,
+    status: t.status,
+    assigned: t.assigned,
+    points: t.points,
+    priority: t.priority === null ? "" : String(t.priority),
+    milestone: t.milestone,
+    createdAt: t.createdAt,
+    parent: t.parent,
+    children: t.children,
+    dependsOn: t.dependsOn,
+    blocks: t.blocks,
+    tags: t.tags,
+    comments: t.comments.map((c) => ({ author: c.author, text: c.text })),
+  };
+}
+
+export function stateMessage(state: TicgitState) {
+  return {
+    command: "state",
+    state: {
+      tickets: state.tickets.map(wireTicket),
+      roots: state.roots,
+      activeRoot: state.activeRoot ?? "",
+      binaryMissing: state.binaryMissing,
+      error: state.error,
+      loading: state.loading,
+      openCount: openCount(state),
+    },
+  };
+}

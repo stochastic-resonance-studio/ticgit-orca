@@ -1,0 +1,42 @@
+/*
+ * Maps the front end's token block onto VS Code's --vscode-* variables. VS Code
+ * rewrites those variables (and the body theme class) when the user changes
+ * theme, so the page follows live with no host work or reload.
+ */
+:root {
+  --ground: var(--vscode-editor-background);
+  --panel: var(--vscode-sideBar-background, var(--vscode-editor-background));
+  --panel-2: color-mix(in srgb, var(--panel), var(--fg) 4%);
+  --border: var(--vscode-panel-border, color-mix(in srgb, var(--fg), transparent 85%));
+  --border-strong: color-mix(in srgb, var(--border), var(--fg) 18%);
+  --fg: var(--vscode-foreground);
+  --muted: var(--vscode-descriptionForeground);
+  --faint: color-mix(in srgb, var(--muted), var(--ground) 15%);
+  --accent: var(--vscode-focusBorder);
+  --sel: color-mix(in srgb, var(--accent) 20%, transparent);
+  --accent-weak: color-mix(in srgb, var(--accent) 16%, transparent);
+  --chip-bg: color-mix(in srgb, var(--fg) 8%, transparent);
+  --ui: var(--vscode-font-family, system-ui, sans-serif);
+  --mono: var(--vscode-editor-font-family, ui-monospace, monospace);
+}
+
+/* Semantic State palette: fixed hues, variant per theme kind. Light is the base. */
+body.vscode-light, body.vscode-high-contrast-light {
+  --s-new:#5a6472; --s-prog:#b7791f; --s-block:#d1383d; --s-review:#7c4ddb; --s-done:#2f8f5b; --s-wont:#8b8e95;
+}
+body.vscode-dark {
+  --s-new:#8b93a1; --s-prog:#e3a008; --s-block:#e5484d; --s-review:#a583f0; --s-done:#3fa66a; --s-wont:#6f737a;
+}
+body.vscode-high-contrast:not(.vscode-high-contrast-light) {
+  --s-new:#c2c8d2; --s-prog:#ffc233; --s-block:#ff6b70; --s-review:#c4a8ff; --s-done:#5fd08a; --s-wont:#a3a7ae;
+}
+
+/* Filled controls use the theme's button colours so their text stays legible. */
+.tbtn.primary, .seg button.on {
+  background: var(--vscode-button-background);
+  color: var(--vscode-button-foreground);
+  border-color: var(--vscode-button-background);
+}
+.tbtn.primary:hover { color: var(--vscode-button-foreground); }
+body { font-size: var(--vscode-font-size, 13px); }
+body.vscode-high-contrast .tbtn, body.vscode-high-contrast .seg { border-color: var(--vscode-contrastBorder, var(--border-strong)); }

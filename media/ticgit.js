@@ -1,0 +1,1550 @@
+(function () {
+  function post(msg) { if (window.__ticgitPost) window.__ticgitPost(JSON.stringify(msg)); }
+  function el(id) { return document.getElementById(id); }
+  function esc(s) { return String(s).replace(/[&<>"]/g, function (c) {
+    return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]; }); }
+
+  // --- focus management (a11y) ---
+  var FOCUSABLE = 'a[href],button:not([disabled]),input:not([disabled]),' +
+    'select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])';
+  function focusables(container) {
+    return Array.prototype.filter.call(container.querySelectorAll(FOCUSABLE), function (n) {
+      return n.offsetParent !== null || n === document.activeElement; // skip hidden
+    });
+  }
+  // Keep Tab/Shift+Tab inside [container]; wraps at both ends. Returns the
+  // handler so callers can detach it on close.
+  function trapFocus(container) {
+    function onKey(e) {
+      if (e.key !== 'Tab') return;
+      var f = focusables(container); if (!f.length) return;
+      var first = f[0], last = f[f.length - 1];
+      if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+      else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+    }
+    container.addEventListener('keydown', onKey);
+    return onKey;
+  }
+  // Remember focus before opening a transient surface so it can be restored on close.
+  var restoreFocusTo = null;
+
+  var STATE_META = {
+    'new':{c:'--s-new',x:false}, 'assigned':{c:'--s-new',x:false},
+    'in-progress':{c:'--s-prog',x:false}, 'blocked':{c:'--s-block',x:false},
+    'review':{c:'--s-review',x:false},
+    'resolved':{c:'--s-done',x:true}, 'closed':{c:'--s-done',x:true},
+    'wontfix':{c:'--s-wont',x:true}, 'duplicate':{c:'--s-wont',x:true}, 'invalid':{c:'--s-wont',x:true}
+  };
+  function meta(state) { return STATE_META[state] || {c:'--s-new', x:false}; }
+  function chip(state) {
+    if (!state) return '';
+    return '<span class="chip" style="color:var(' + meta(state).c + ')">' + esc(state) + '</span>';
+  }
+  function dot(state) {
+    var m = meta(state);
+    return '<i class="dot' + (m.x ? ' hollow' : '') + '" style="' + (m.x ? 'color:' : 'background:') + 'var(' + m.c + ')"></i>';
+  }
+  function initials(email) {
+    if (!email) return '';
+    var name = String(email).split('@')[0].replace(/[^a-zA-Z0-9]/g, '');
+    return (name.slice(0, 2) || '?').toUpperCase();
+  }
+  function mdish(s) {
+    return esc(s).split('\n').map(function (p) {
+      return '<p>' + p.replace(/`([^`]+)`/g, '<code>$1</code>') + '</p>';
+    }).join('');
+  }
+
+  var state = {
+    tickets: [], roots: [], activeRoot: '', filters: {},
+    binaryMissing: false, error: '', loading: false,
+    selectedId: null, detailTicket: null,
+    metaRemoteConfigured: true, ghAvailable: true, currentUser: ''
+  };
+  // client-side view (UI-only, never sent to Kotlin)
+  var view = { mode: 'list', status: 'open', search: '', assignee: '', tag: '', milestone: '', sortKey: 'created', sortDir: 'desc' };
+  // overlay editing context
+  var ov = { mode: null, id: null, original: null };
+  // Optional Parent chosen on the new-ticket form (Task 14). Lives outside
+  // `ov` since it's create-only state, not part of the edit-diff machinery;
+  // reset in openCreate() so a stale pick never survives to the next open.
+  var newTicketParentId = null;
+  // popover state (board quick-action popovers)
+  var openPop = null, openPopAnchor = null;
+  var ovTrap = null, detailTrap = null, viewTrap = null, delViewTrap = null; // active focus-trap handlers for the modals
+  var boardDetailOpen = false;
+  var md = null; // active board pointer-drag: {id, el, x, y, dragging, ghost, col}
+  var ld = null; // active list pointer-drag: {id, el, x, y, dragging, ghost, overRow, forbidden}
+  var listJustDragged = false; // suppresses the spurious click a completed list drag can trigger
+
+  function setState(patch) { for (var k in patch) state[k] = patch[k]; render(); }
+
+  // --- client-side filter + sort ---
+  // Status is read as `ti` reports it (CONTEXT.md: Status vs State); anything
+  // else, e.g. an older `ti` that omits it, is 'unknown' and matches neither
+  // the Open nor the Closed filter.
+  function statusOf(t) { return t.status === 'open' || t.status === 'closed' ? t.status : 'unknown'; }
+
+  // --- relationship badges (sub-issues / dependencies) ---
+  var cfg = window.__ticgitConfig || { blockedDragPolicy: 'WARN', defaultListTree: true, defaultGroupByEpic: false, showRelationshipBadges: true };
+  // Tree UI state lives on `state` (not a local) so it survives renderList's
+  // full innerHTML rebuild on every render. Initialized once here.
+  if (state.collapsed === undefined) state.collapsed = {};
+  if (state.listMode === undefined) state.listMode = cfg.defaultListTree ? 'tree' : 'flat';
+  // Board layout: 'columns' (flat state buckets) or 'epic' (swimlanes keyed by
+  // parent ticket). Lives on `state` for the same reason as listMode above.
+  if (state.boardMode === undefined) state.boardMode = cfg.defaultGroupByEpic ? 'epic' : 'columns';
+
+  // Index tickets by id for O(1) relation lookups.
+  function indexById(list) { var m = {}; (list || []).forEach(function (t) { m[t.id] = t; }); return m; }
+
+  // A ticket is 'blocked' when a KNOWN blocker (present in byId) is not yet
+  // done (meta(...).x reuses the same done/closed flag as statusOf/dot/chip);
+  // 'depends' when it has blockers that are done or not in the loaded set;
+  // 'clear' when dependsOn is empty.
+  function blockedState(t, byId) {
+    var deps = t.dependsOn || [];
+    if (!deps.length) return 'clear';
+    for (var i = 0; i < deps.length; i++) {
+      var b = byId[deps[i]];
+      if (b && !meta(b.state).x) return 'blocked';
+    }
+    return 'depends';
+  }
+
+  // Badge cluster: sub-issue progress pill, parent chip, blocked lock / depends
+  // marker. Returns '' when relationship badges are disabled in settings.
+  // Small inline SVGs (render deterministically in JCEF/Chromium, unlike exotic
+  // glyphs which show as tofu in the IDE font). 1em, inherit color via currentColor.
+  var SVG_SUB = '<svg class="ricon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M2.5 3.5h11"/><path d="M6 8h7.5"/><path d="M6 12.5h7.5"/></svg>';
+  var SVG_PAR = '<svg class="ricon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3v6a2 2 0 0 0 2 2h5"/><path d="M9 8l3 3-3 3"/></svg>';
+  var SVG_BLK = '<svg class="ricon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="8" cy="8" r="6"/><path d="M4 4l8 8"/></svg>';
+
+  function relBadges(t, byId) {
+    if (!cfg.showRelationshipBadges) return '';
+    var out = '';
+    var kids = t.children || [];
+    if (kids.length) {
+      // done/total count the FULL child set, not just the in-view rows: byId is
+      // the complete loaded set (ti list --all --subissues pulls every child, and
+      // status/tag/etc. filtering is client-side over `rows`), so a child hidden
+      // by the active filter is still counted — the badge stays honest regardless
+      // of the filter. Both numbers share one basis (children resolved via byId)
+      // so they can never diverge; an unresolvable id (not present in normal
+      // operation) drops out of total AND done together rather than inflating the
+      // denominator into a misleading e.g. 0/3.
+      var loaded = kids.map(function (id) { return byId[id]; }).filter(Boolean);
+      var done = loaded.reduce(function (n, c) { return n + (meta(c.state).x ? 1 : 0); }, 0);
+      out += '<span class="relbadge sub" role="button" tabindex="0" title="Drill down to sub-issues" data-act="subtree" data-sub="' + esc(t.id) + '">' + SVG_SUB + ' ' + done + '/' + loaded.length + '</span>';
+    }
+    if (t.parent) {
+      out += '<span class="relbadge par" title="Sub-issue of ' + esc(t.parent) + '" data-rel="' + esc(t.parent) + '">' + SVG_PAR + '</span>';
+    }
+    var bs = blockedState(t, byId);
+    if (bs === 'blocked') out += '<span class="relbadge blk" title="Blocked">' + SVG_BLK + '</span>';
+    else if (bs === 'depends') out += '<span class="relbadge dep" title="Has dependencies">…</span>';
+    return out;
+  }
+
+  // Order rows as a hoisted tree: each parent immediately followed by its
+  // children (one level). `state.collapsed` (a plain object keyed by ticket
+  // id) hides a parent's children without removing them from `rows`. Orphans
+  // — no parent, or the parent isn't in the currently filtered `rows` — render
+  // at depth 0 so a filter never hides a ticket outright.
+  function treeOrder(rows, byId) {
+    var inView = {}; rows.forEach(function (t) { inView[t.id] = true; });
+    var out = [];
+    var visited = {};
+    function pushNode(t, depth) {
+      if (!t || visited[t.id]) return;
+      visited[t.id] = true;
+      var kids = (t.children || []).map(function (id) { return byId[id]; })
+        .filter(function (c) { return c && inView[c.id]; });
+      var collapsed = !!(state.collapsed && state.collapsed[t.id]);
+      out.push({ t: t, depth: depth, hasKids: kids.length > 0, collapsed: collapsed });
+      if (!collapsed) kids.forEach(function (c) { pushNode(c, depth + 1); });
+    }
+    rows.forEach(function (t) { if (!t.parent || !inView[t.parent]) pushNode(t, 0); });
+    return out;
+  }
+
+  // True when the active sort deviates from the default (created desc) — an
+  // arbitrary order can't be hoisted into parent/child groups, so the list
+  // degrades to flat rows (still carrying relationship badges). Filters
+  // (status/tag/assignee/milestone/search) don't force flat mode: treeOrder's
+  // inView/orphan handling already copes with a parent or child being
+  // filtered out.
+  function hierarchyBroken() { return view.sortKey !== 'created' || view.sortDir !== 'desc'; }
+
+  function applyView(tickets, v) {
+    var q = (v.search || '').toLowerCase();
+    // Sub-issue drill-down: when set, narrow to that parent plus its direct
+    // children (single level). Combined with the other filters via AND.
+    var sub = state.subtreeFilter;
+    var out = (tickets || []).filter(function (t) {
+      if (sub && t.id !== sub && t.parent !== sub) return false;
+      if (v.status && statusOf(t) !== v.status) return false;
+      if (v.assignee === '@none') { if (t.assigned) return false; }
+      else if (v.assignee === '@me') { if ((t.assigned || '') !== (state.currentUser || '')) return false; }
+      else if (v.assignee) { if ((t.assigned || '') !== v.assignee) return false; }
+      if (v.tag && (t.tags || []).indexOf(v.tag) < 0) return false;
+      if (v.milestone && (t.milestone || '') !== v.milestone) return false;
+      if (q) {
+        var hay = [t.title, t.description, t.id, (t.tags || []).join(' ')].join(' ').toLowerCase();
+        if (hay.indexOf(q) < 0) return false;
+      }
+      return true;
+    });
+    var key = v.sortKey, dir = v.sortDir === 'asc' ? 1 : -1;
+    function val(t) {
+      if (key === 'points') { var n = parseFloat(t.points); return isNaN(n) ? -Infinity : n; }
+      if (key === 'created') return t.createdAt || '';
+      if (key === 'state') return t.state || '';
+      if (key === 'assigned') return t.assigned || '';
+      if (key === 'title') return (t.title || '').toLowerCase();
+      return t.id || '';
+    }
+    out.sort(function (a, b) {
+      if (key === 'priority') {
+        // Unset priority always sorts last, regardless of direction; among set
+        // tickets, ascending = most-important-first (lower number first).
+        var pa = a.priority === '' || a.priority == null ? null : parseFloat(a.priority);
+        var pb = b.priority === '' || b.priority == null ? null : parseFloat(b.priority);
+        if (pa === null && pb === null) return 0;
+        if (pa === null) return 1;
+        if (pb === null) return -1;
+        return (pa - pb) * dir;
+      }
+      var va = val(a), vb = val(b);
+      if (va < vb) return -1 * dir; if (va > vb) return 1 * dir; return 0;
+    });
+    return out;
+  }
+
+  // --- board columns ---
+  var COLUMNS = [
+    { key: 'new',    label: 'New',         states: ['new', 'assigned'],                              drop: 'new',         token: '--s-new' },
+    { key: 'prog',   label: 'In Progress', states: ['in-progress'],                                  drop: 'in-progress', token: '--s-prog' },
+    { key: 'block',  label: 'Blocked',     states: ['blocked'],                                      drop: 'blocked',     token: '--s-block' },
+    { key: 'review', label: 'Review',      states: ['review'],                                       drop: 'review',      token: '--s-review' },
+    { key: 'done',   label: 'Done',        states: ['resolved', 'wontfix', 'duplicate', 'invalid', 'closed'], drop: 'resolved', token: '--s-done' }
+  ];
+  function columnForState(s) {
+    for (var i = 0; i < COLUMNS.length; i++) { if (COLUMNS[i].states.indexOf(s) >= 0) return COLUMNS[i]; }
+    return COLUMNS[0]; // fallback: New — never drop a ticket
+  }
+  // Per-column predicate, shared by the flat column board and the epic
+  // swimlanes so both agree on which bucket a ticket belongs in.
+  function columnMatch(t, col) { return columnForState(t.state) === col; }
+  function bucketByColumn(tickets) {
+    var buckets = COLUMNS.map(function (c) { return { column: c, tickets: [] }; });
+    var byKey = {}; buckets.forEach(function (b) { byKey[b.column.key] = b; });
+    (tickets || []).forEach(function (t) { byKey[columnForState(t.state).key].tickets.push(t); });
+    return buckets;
+  }
+  function cardHtml(t, byId) {
+    var idShort = String(t.id || '').slice(0, 4);
+    var blocked = blockedState(t, byId) === 'blocked';
+    var label = t.title + (t.state ? ', ' + t.state : '') +
+      (t.assigned ? ', assigned ' + t.assigned : ', unassigned') +
+      (t.priority ? ', priority ' + t.priority : '') +
+      (t.points ? ', ' + t.points + ' points' : '') +
+      (blocked ? ', blocked' : '');
+    return '<div class="bcard' + (blocked ? ' blocked' : '') + '" data-id="' + esc(t.id) + '" role="button" tabindex="0" aria-label="' + esc(label) + '">' +
+      '<div class="bcard-title">' + esc(t.title) + relBadges(t, byId) + '</div>' +
+      '<div class="bcard-foot">' +
+        '<span class="bcard-id" aria-hidden="true">#' + esc(idShort) + '</span>' +
+        (t.priority ? '<span class="bcard-pri" aria-hidden="true" title="Priority">P' + esc(t.priority) + '</span>' : '') +
+        '<button type="button" class="bcard-move" data-act="move" aria-label="Move to column">⇄</button>' +
+        '<button type="button" class="bcard-assign" data-act="assign" aria-label="Set assignee">' +
+          (t.assigned ? esc(initials(t.assigned)) : '·') + '</button>' +
+        '<button type="button" class="bcard-pts" data-act="points" aria-label="Set points">' +
+          (t.points ? esc(t.points) : '–') + '</button>' +
+        '<button type="button" class="kebab" data-act="kebab" aria-label="Relationship actions">⋮</button>' +
+      '</div>' +
+    '</div>';
+  }
+  // Epic swimlanes: lanes are parent tickets (anything with children), plus a
+  // trailing "No parent" lane. Each lane crosses the same state columns as the
+  // flat board so a ticket's column never depends on which board mode is
+  // active. A ticket that is itself a parent still only renders as a card
+  // inside ITS OWN parent's lane (or "No parent") — its lane header stands in
+  // for it, matching the flat board where a card is never duplicated.
+  function renderSwimlanes(rows, byId) {
+    var board = el('board'); if (!board) return;
+    var rowsById = indexById(rows);  // Index only the filtered rows for visibility checks
+    var parents = rows.filter(function (t) { return (t.children || []).length > 0; });
+    var lanes = parents.map(function (p) {
+      return { key: p.id, label: p.title, tickets: rows.filter(function (t) { return t.parent === p.id; }) };
+    });
+    lanes.push({
+      key: '__none__', label: 'No parent',
+      tickets: rows.filter(function (t) { return (!t.parent || !rowsById[t.parent]) && !(t.children || []).length; })
+    });
+    var colTemplate = 'grid-template-columns:repeat(' + COLUMNS.length + ',minmax(150px,1fr))';
+    var colsHead = '<div class="lane-cols-head" style="' + colTemplate + '">' +
+      COLUMNS.map(function (c) {
+        return '<div class="lane-col-lbl"><span class="bcol-dot" style="background:var(' + c.token + ')"></span>' + esc(c.label) + '</div>';
+      }).join('') + '</div>';
+    var body = lanes.map(function (lane) {
+      var cells = COLUMNS.map(function (col) {
+        var cards = lane.tickets.filter(function (t) { return columnMatch(t, col); })
+          .map(function (t) { return cardHtml(t, byId); }).join('');
+        return '<div class="lane-cell" data-col="' + col.key + '" role="group" aria-label="' +
+            esc(lane.label) + ' — ' + esc(col.label) + '">' + (cards || '') + '</div>';
+      }).join('');
+      return '<div class="lane"><div class="lane-head">' + esc(lane.label) +
+          '<span class="bcol-n">' + lane.tickets.length + '</span></div>' +
+        '<div class="lane-body" style="' + colTemplate + '">' + cells + '</div></div>';
+    }).join('');
+    board.innerHTML = colsHead + body;
+    wireBoard();
+  }
+  function renderBoard() {
+    var board = el('board'); if (!board) return;
+    if (md) cancelDrag(); // a background re-render mid-drag would detach the dragged node
+    renderBoardModeSeg();
+    board.classList.toggle('epic-mode', state.boardMode === 'epic');
+    var byId = indexById(state.tickets);
+    var rows = applyView(state.tickets, view);
+    if (state.boardMode === 'epic') { renderSwimlanes(rows, byId); return; }
+    var buckets = bucketByColumn(rows);
+    board.innerHTML = buckets.map(function (b) {
+      var cards = b.tickets.map(function (t) { return cardHtml(t, byId); }).join('');
+      return '<div class="bcol" data-col="' + b.column.key + '" role="group" aria-label="' +
+          esc(b.column.label) + ', ' + b.tickets.length + (b.tickets.length === 1 ? ' ticket' : ' tickets') + '">' +
+        '<div class="bcol-head" aria-hidden="true">' +
+          '<span class="bcol-dot" style="background:var(' + b.column.token + ')"></span>' +
+          esc(b.column.label) + '<span class="bcol-n">' + b.tickets.length + '</span>' +
+        '</div>' +
+        '<div class="bcol-body">' + (cards || '<div class="bcol-empty">Drop here</div>') + '</div>' +
+      '</div>';
+    }).join('');
+    wireBoard();
+  }
+  function renderBoardModeSeg() {
+    var seg = el('boardModes'); if (!seg) return;
+    Array.prototype.forEach.call(seg.querySelectorAll('button'), function (b) {
+      var on = (b.getAttribute('data-board-mode') || 'columns') === state.boardMode;
+      b.classList.toggle('on', on);
+      b.setAttribute('aria-selected', on ? 'true' : 'false');
+    });
+  }
+  function renderViewSeg() {
+    var seg = el('viewSeg'); if (!seg) return;
+    Array.prototype.forEach.call(seg.querySelectorAll('button'), function (b) {
+      var on = (b.getAttribute('data-mode') || 'list') === view.mode;
+      b.classList.toggle('on', on);
+      b.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
+  }
+  function setHint(btn, on, tip) {
+    if (!btn) return;
+    if (on) { btn.classList.add('hint'); btn.title = tip; }
+    else { btn.classList.remove('hint'); btn.removeAttribute('title'); }
+  }
+  function renderToolbarHints() {
+    var noMeta = state.metaRemoteConfigured === false;
+    var noGh = state.ghAvailable === false;
+    setHint(el('btnSync'), noMeta, 'No sync remote configured — run `ti init` (needs a git remote)');
+    setHint(el('btnPush'), noMeta, 'No sync remote configured — run `ti init` (needs a git remote)');
+    setHint(el('btnImport'), noGh, 'GitHub import needs the gh CLI');
+  }
+  function closePop() {
+    if (!openPop) return;
+    var focusInside = openPop.contains(document.activeElement);
+    if (openPop._trap) openPop.removeEventListener('keydown', openPop._trap);
+    // Persistent panels (Filters, overflow) keep their controls in the DOM so
+    // renderFacets() can target them any time — just hide them. Transient board
+    // popovers are torn down.
+    if (openPop._persistent) {
+      openPop.classList.add('hidden');
+      if (openPopAnchor && openPopAnchor.setAttribute) openPopAnchor.setAttribute('aria-expanded', 'false');
+    } else if (openPop.parentNode) {
+      openPop.parentNode.removeChild(openPop);
+    }
+    var anchor = openPopAnchor;
+    openPop = null; openPopAnchor = null;
+    // Only pull focus back to the anchor when it was living inside the popover;
+    // an outside click or a mid-drag close must not steal focus.
+    if (focusInside && anchor && anchor.focus) anchor.focus();
+  }
+  // Open a persistent dropdown panel anchored under [anchor], reusing the same
+  // portal placement, focus-trap, outside-click, and Escape plumbing as the
+  // board popovers. A repeat click on the same anchor toggles it closed.
+  function openDropdown(panel, anchor) {
+    if (togglePop(anchor)) return;
+    closePop();
+    panel.classList.remove('hidden');
+    panel._persistent = true;
+    panel.setAttribute('role', 'menu');
+    openPop = panel; openPopAnchor = anchor;
+    anchor.setAttribute('aria-expanded', 'true');
+    panel.style.visibility = 'hidden';
+    var r = anchor.getBoundingClientRect();
+    var top = r.bottom + 4;
+    if (top + panel.offsetHeight + 8 > window.innerHeight) top = Math.max(8, r.top - panel.offsetHeight - 4);
+    var left = Math.min(r.left, window.innerWidth - panel.offsetWidth - 8);
+    panel.style.top = top + 'px'; panel.style.left = Math.max(8, left) + 'px';
+    panel.style.visibility = '';
+    panel._trap = trapFocus(panel);
+    var first = focusables(panel)[0]; if (first) first.focus();
+  }
+  // True when the popover anchored to [anchor] is already open — lets a repeat
+  // click on the same chip toggle it closed instead of reopening.
+  function togglePop(anchor) { if (openPop && openPopAnchor === anchor) { closePop(); return true; } return false; }
+  // Portal a popover to <body> with fixed positioning anchored to a chip, so it
+  // escapes the column's overflow clipping. Flips above the anchor near the
+  // viewport bottom and clamps to the right edge.
+  function placePop(pop, anchor) {
+    pop.setAttribute('role', 'menu');
+    pop.style.visibility = 'hidden';
+    document.body.appendChild(pop); openPop = pop; openPopAnchor = anchor;
+    var r = anchor.getBoundingClientRect();
+    var top = r.bottom + 4;
+    if (top + pop.offsetHeight + 8 > window.innerHeight) top = Math.max(8, r.top - pop.offsetHeight - 4);
+    var left = Math.min(r.left, window.innerWidth - pop.offsetWidth - 8);
+    pop.style.top = top + 'px'; pop.style.left = Math.max(8, left) + 'px';
+    pop.style.visibility = '';
+    pop._trap = trapFocus(pop);
+    var first = focusables(pop)[0]; if (first) first.focus();
+  }
+  function openAssignPopover(card, anchor) {
+    if (togglePop(anchor)) return;
+    closePop();
+    var id = card.getAttribute('data-id');
+    var seen = {}, emails = [];
+    (state.tickets || []).forEach(function (t) { if (t.assigned && !seen[t.assigned]) { seen[t.assigned] = 1; emails.push(t.assigned); } });
+    emails.sort();
+    var pop = document.createElement('div'); pop.className = 'popover';
+    pop.innerHTML =
+      emails.map(function (e) { return '<button class="pop-item" data-v="' + esc(e) + '">' + esc(e) + '</button>'; }).join('') +
+      '<button class="pop-item pop-clear" data-v="">Unassign</button>';
+    Array.prototype.forEach.call(pop.querySelectorAll('.pop-item'), function (b) {
+      b.addEventListener('click', function (e) { e.stopPropagation(); post({ command: 'assign', id: id, value: b.getAttribute('data-v') }); closePop(); });
+    });
+    placePop(pop, anchor);
+  }
+  function openPointsPopover(card, anchor) {
+    if (togglePop(anchor)) return;
+    closePop();
+    var id = card.getAttribute('data-id');
+    var pop = document.createElement('div'); pop.className = 'popover';
+    var presets = [1, 2, 3, 5, 8].map(function (n) { return '<button class="pop-item pop-preset" data-v="' + n + '">' + n + '</button>'; }).join('');
+    pop.innerHTML = '<div class="pop-row">' + presets + '</div>' +
+      '<div class="pop-row"><input class="pop-input" type="text" placeholder="pts"/><button class="pop-ok">Set</button></div>';
+    Array.prototype.forEach.call(pop.querySelectorAll('.pop-preset'), function (b) {
+      b.addEventListener('click', function (e) { e.stopPropagation(); post({ command: 'setPoints', id: id, value: b.getAttribute('data-v') }); closePop(); });
+    });
+    var inp = pop.querySelector('.pop-input'), ok = pop.querySelector('.pop-ok');
+    inp.addEventListener('click', function (e) { e.stopPropagation(); });
+    ok.addEventListener('click', function (e) { e.stopPropagation(); var v = inp.value.trim(); if (v) post({ command: 'setPoints', id: id, value: v }); closePop(); });
+    placePop(pop, anchor);
+  }
+  // All ids reachable from t by walking `children` — used to keep the
+  // sub-issue picker from offering a ticket that's already nested under t
+  // (re-parenting one of t's own descendants back onto t is a no-op at best
+  // and a confusing "obvious cycle" at worst).
+  function descendantIds(t) {
+    var byId = indexById(state.tickets);
+    var seen = {}, out = [], stack = (t.children || []).slice();
+    while (stack.length) {
+      var id = stack.shift();
+      if (seen[id]) continue;
+      seen[id] = true; out.push(id);
+      var node = byId[id];
+      if (node && node.children) stack = stack.concat(node.children);
+    }
+    return out;
+  }
+  // Reusable filterable ticket picker, portaled to <body> via the same
+  // placePop/closePop/togglePop mechanism as the assign/points/move
+  // popovers, so it gets identical positioning, focus-trapping and
+  // outside-click/Escape dismissal for free.
+  // excludeIds: a single id or array of ids to hide from the list.
+  function ticketPicker(anchor, excludeIds, onPick) {
+    if (togglePop(anchor)) return;
+    closePop();
+    var exclude = {};
+    [].concat(excludeIds || []).forEach(function (id) { if (id) exclude[id] = true; });
+    var all = state.tickets || [];
+    var pop = document.createElement('div'); pop.className = 'popover picker';
+    pop.innerHTML = '<input class="picker-f" type="text" placeholder="Find ticket…">' +
+      '<ul class="picker-l"></ul>';
+    var input = pop.querySelector('.picker-f');
+    var list = pop.querySelector('.picker-l');
+    function renderList(q) {
+      q = (q || '').toLowerCase();
+      var items = all.filter(function (t) {
+        if (exclude[t.id]) return false;
+        if (!q) return true;
+        return (t.title || '').toLowerCase().indexOf(q) >= 0 || String(t.id).toLowerCase().indexOf(q) >= 0;
+      });
+      list.innerHTML = items.length ? items.map(function (t) {
+        return '<li data-pick="' + esc(t.id) + '">' + esc(t.title) +
+          ' <span class="id">#' + esc(String(t.id).slice(0, 8)) + '</span></li>';
+      }).join('') : '<li class="picker-empty">No matches</li>';
+      Array.prototype.forEach.call(list.querySelectorAll('[data-pick]'), function (li) {
+        li.addEventListener('click', function (e) {
+          e.stopPropagation();
+          var id = li.getAttribute('data-pick');
+          closePop();
+          onPick(id);
+        });
+      });
+    }
+    renderList('');
+    input.addEventListener('click', function (e) { e.stopPropagation(); });
+    input.addEventListener('input', function () { renderList(input.value.trim()); });
+    placePop(pop, anchor);
+  }
+  // New-ticket Parent picker (Task 14) — reuses ticketPicker (Task 11) with an
+  // empty exclude list since a brand-new ticket has no "self" to hide. The
+  // chosen id lives in `newTicketParentId` and is mirrored into the hidden
+  // #new-parent input, which saveOverlay reads when posting `create`.
+  function renderNewParentField() {
+    var box = el('newParentBox');
+    if (!box) return;
+    var hidden = el('new-parent');
+    if (hidden) hidden.value = newTicketParentId || '';
+    if (newTicketParentId) {
+      var found = null, list = state.tickets || [];
+      for (var i = 0; i < list.length; i++) { if (list[i].id === newTicketParentId) { found = list[i]; break; } }
+      var label = found ? found.title : ('#' + String(newTicketParentId).slice(0, 8));
+      box.innerHTML = '<span class="rel-item"><span class="rel-link">' + esc(label) + '</span>' +
+        '<button type="button" class="rel-x" data-act="clearnewparent" id="newParentClear" title="Remove parent">✕</button></span>';
+      var clear = el('newParentClear');
+      if (clear) clear.onclick = function (e) { e.stopPropagation(); newTicketParentId = null; renderNewParentField(); };
+    } else {
+      // data-act marks this as an action trigger so the global outside-click
+      // handler (which closes any open popover) doesn't treat the click that
+      // opens ticketPicker as an "outside" click and immediately close it.
+      box.innerHTML = '<button type="button" class="rel-add" data-act="addnewparent" id="newParentBtn">＋ parent</button>';
+      var btn = el('newParentBtn');
+      if (btn) btn.onclick = function (e) {
+        e.stopPropagation();
+        ticketPicker(btn, [], function (pickedId) {
+          newTicketParentId = pickedId;
+          renderNewParentField();
+        });
+      };
+    }
+  }
+  // The single choke point where a card's column/state change is committed —
+  // reached both by dropping a pointer-drag (onBoardMouseUp) and by picking a
+  // column from the "⇄" move popover. Gating the blocked-drag policy here
+  // (rather than only in the drag-drop handler) means both interaction paths
+  // get the same warning/block behavior for free.
+  function moveTo(id, colKey) {
+    var col = null; COLUMNS.forEach(function (c) { if (c.key === colKey) col = c; });
+    if (!col) return;
+    var byId = indexById(state.tickets);
+    var t = byId[id];
+    if (!t) return;
+    if (col.states.indexOf(t.state) >= 0) return; // already in that column's state group — no-op
+    if (blockedState(t, byId) === 'blocked') {
+      var policy = cfg.blockedDragPolicy;
+      if (policy === 'BLOCK') {
+        console.warn('Move blocked: "' + t.title + '" has an open dependency.');
+        return;
+      }
+      if (policy === 'WARN') {
+        var openBlocker = (t.dependsOn || []).map(function (bid) { return byId[bid]; })
+          .filter(function (b) { return b && !meta(b.state).x; })[0];
+        var msg = 'This ticket is blocked' + (openBlocker ? ' by "' + openBlocker.title + '"' : '') + ' — move anyway?';
+        if (!window.confirm(msg)) return;
+      }
+      // policy === 'ALLOW' (or unrecognized) falls through silently.
+    }
+    post({ command: 'setState', id: id, value: col.drop });
+  }
+  function openMovePopover(card, anchor) {
+    if (togglePop(anchor)) return;
+    closePop();
+    var id = card.getAttribute('data-id');
+    var t = null; (state.tickets || []).forEach(function (x) { if (x.id === id) t = x; });
+    var curKey = t ? columnForState(t.state).key : null;
+    var pop = document.createElement('div'); pop.className = 'popover';
+    pop.innerHTML = COLUMNS.filter(function (c) { return c.key !== curKey; })
+      .map(function (c) { return '<button class="pop-item" data-col="' + c.key + '">' + esc(c.label) + '</button>'; }).join('');
+    Array.prototype.forEach.call(pop.querySelectorAll('.pop-item'), function (b) {
+      b.addEventListener('click', function (e) { e.stopPropagation(); moveTo(id, b.getAttribute('data-col')); closePop(); });
+    });
+    placePop(pop, anchor);
+  }
+  // Kebab (⋮) relationship menu — shared by list rows and kanban cards. Reuses
+  // the same popover/placePop/togglePop/closePop mechanism as the assign/
+  // points/move popovers, and hands off to ticketPicker (Task 11) for the
+  // three actions that need to choose another ticket.
+  //
+  // id/value direction matters here — getting it backwards mutates the wrong
+  // ticket:
+  //   - Add sub-issue: the PICKED ticket becomes t's child, so the picked id
+  //     is the `id` in setParent and t.id is the `value` (new parent).
+  //   - Set parent: t itself is reparented, so t.id is the `id` and the
+  //     picked ticket is the `value`.
+  //   - Add dependency: t is the ticket gaining a dependency, so t.id is the
+  //     `id` and the picked ticket is the `value` (the thing depended on).
+  function kebabMenu(anchor, t) {
+    if (togglePop(anchor)) return;
+    closePop();
+    var descIds = descendantIds(t);
+    var actions = [
+      ['Add sub-issue', function () {
+        ticketPicker(anchor, [t.id].concat(descIds), function (pickedChildId) {
+          post({ command: 'setParent', id: pickedChildId, value: t.id });
+        });
+      }],
+      ['Set parent…', function () {
+        // Excluding t's own descendants too: picking one as t's new parent
+        // would create a cycle.
+        ticketPicker(anchor, [t.id].concat(descIds), function (pickedParentId) {
+          post({ command: 'setParent', id: t.id, value: pickedParentId });
+        });
+      }],
+      ['Add dependency…', function () {
+        ticketPicker(anchor, [t.id].concat(t.dependsOn || []), function (pickedDepId) {
+          post({ command: 'addDep', id: t.id, value: pickedDepId });
+        });
+      }],
+      ['Remove from parent', function () {
+        post({ command: 'setParent', id: t.id, value: '' });
+      }]
+    ];
+    var pop = document.createElement('div'); pop.className = 'popover menu';
+    pop.innerHTML = actions.map(function (a, i) {
+      return '<button type="button" class="pop-item" data-i="' + i + '">' + esc(a[0]) + '</button>';
+    }).join('');
+    Array.prototype.forEach.call(pop.querySelectorAll('.pop-item'), function (b, i) {
+      b.addEventListener('click', function (e) {
+        e.stopPropagation();
+        closePop();
+        actions[i][1]();
+      });
+    });
+    placePop(pop, anchor);
+  }
+
+  // Pointer-based drag (NOT HTML5 draggable — that enters a native drag loop
+  // that freezes the JCEF browser). mousedown on a card body arms md; the
+  // document-level move/up handlers (installed once) promote it to a drag past
+  // a small threshold, follow with a ghost, highlight the column under the
+  // cursor, and drop via moveTo. A press without drag opens the detail.
+  function openCardDetail(id) {
+    restoreFocusTo = document.activeElement;
+    state.selectedId = id; boardDetailOpen = true; post({ command: 'show', id: id });
+  }
+  // Drop target under the pointer: a flat-board column (`.bcol`) or, in the
+  // "Group by epic" swimlane layout, a lane cell (`.lane-cell`). Both carry a
+  // `data-col` attribute so the caller doesn't need to know which mode is active.
+  function dropTargetAt(x, y) {
+    var under = document.elementFromPoint(x, y);
+    return under && under.closest ? under.closest('.bcol, .lane-cell') : null;
+  }
+  function onBoardMouseMove(e) {
+    if (!md) return;
+    if (!md.dragging) {
+      if (Math.abs(e.clientX - md.x) + Math.abs(e.clientY - md.y) < 5) return;
+      md.dragging = true; closePop(); md.el.classList.add('dragging');
+      document.body.style.userSelect = 'none';
+      var g = md.el.cloneNode(true); g.className = 'bcard drag-ghost';
+      g.style.width = md.el.offsetWidth + 'px';
+      document.body.appendChild(g); md.ghost = g;
+    }
+    if (md.ghost) { md.ghost.style.left = (e.clientX + 10) + 'px'; md.ghost.style.top = (e.clientY + 10) + 'px'; }
+    var col = dropTargetAt(e.clientX, e.clientY);
+    if (col !== md.col) {
+      if (md.col) md.col.classList.remove('drop-hot');
+      md.col = col; if (col) col.classList.add('drop-hot');
+    }
+  }
+  // Tear down any in-flight drag (ghost, highlight, text-select lock). Returns
+  // the drag record so callers can act on a completed drop.
+  function teardownDrag() {
+    if (!md) return null;
+    var m = md; md = null;
+    document.body.style.userSelect = '';
+    if (m.ghost && m.ghost.parentNode) m.ghost.parentNode.removeChild(m.ghost);
+    if (m.col) m.col.classList.remove('drop-hot');
+    if (m.el) m.el.classList.remove('dragging');
+    return m;
+  }
+  function onBoardMouseUp(e) {
+    var m = teardownDrag(); if (!m) return;
+    if (m.dragging) {
+      var col = dropTargetAt(e.clientX, e.clientY);
+      if (col) moveTo(m.id, col.getAttribute('data-col'));
+    } else {
+      openCardDetail(m.id); // a press without drag = open detail
+    }
+  }
+  // Safety net: if the button is released outside the browser component or the
+  // window loses focus mid-drag, mouseup never fires — cancel the drag (no drop)
+  // so no ghost leaks and text selection is restored.
+  function cancelDrag() { teardownDrag(); }
+
+  // --- list drag-to-nest (Task 13) ---
+  // Pointer-events only (NOT HTML5 draggable/dragstart/dataTransfer) — same
+  // reason as the board drag above: native DnD freezes the JCEF browser.
+  // Mirrors md/onBoardMouseMove/onBoardMouseUp/teardownDrag/cancelDrag above,
+  // keyed off its own `ld` record so list and board drags never collide.
+  // Drop target under the pointer: a row (`li.row[data-id]`) inside #list, the
+  // list container itself (empty space — un-parent), or null when the pointer
+  // is outside the list entirely (no-op).
+  function listDropTargetAt(x, y) {
+    var listEl = el('list'); if (!listEl) return null;
+    var under = document.elementFromPoint(x, y); if (!under) return null;
+    var row = under.closest ? under.closest('li.row[data-id]') : null;
+    if (row && listEl.contains(row)) return { row: row };
+    if (under === listEl || listEl.contains(under)) return { row: null };
+    return null;
+  }
+  function onListMouseMove(e) {
+    if (!ld) return;
+    if (!ld.dragging) {
+      if (Math.abs(e.clientX - ld.x) + Math.abs(e.clientY - ld.y) < 5) return;
+      ld.dragging = true; closePop(); ld.el.classList.add('dragging');
+      document.body.style.userSelect = 'none';
+      var g = ld.el.cloneNode(true); g.className = 'row drag-ghost';
+      g.style.width = ld.el.offsetWidth + 'px';
+      document.body.appendChild(g); ld.ghost = g;
+    }
+    if (ld.ghost) { ld.ghost.style.left = (e.clientX + 10) + 'px'; ld.ghost.style.top = (e.clientY + 10) + 'px'; }
+    var target = listDropTargetAt(e.clientX, e.clientY);
+    // Cycle guard applies to the hover highlight too: never light up the
+    // dragged row itself or one of its own descendants as a valid target.
+    var row = (target && target.row && target.row !== ld.el &&
+        ld.forbidden.indexOf(target.row.getAttribute('data-id')) < 0) ? target.row : null;
+    if (row !== ld.overRow) {
+      if (ld.overRow) ld.overRow.classList.remove('drop-into');
+      ld.overRow = row; if (row) row.classList.add('drop-into');
+    }
+    var listEl = el('list');
+    if (listEl) listEl.classList.toggle('list-drop-into', !!(target && !target.row));
+  }
+  function teardownListDrag() {
+    if (!ld) return null;
+    var m = ld; ld = null;
+    document.body.style.userSelect = '';
+    if (m.ghost && m.ghost.parentNode) m.ghost.parentNode.removeChild(m.ghost);
+    if (m.overRow) m.overRow.classList.remove('drop-into');
+    if (m.el) m.el.classList.remove('dragging');
+    var listEl = el('list'); if (listEl) listEl.classList.remove('list-drop-into');
+    return m;
+  }
+  function onListMouseUp(e) {
+    var m = teardownListDrag(); if (!m) return;
+    if (!m.dragging) return; // press+release with no movement — the row's own click handler opens it
+    listJustDragged = true; // swallow the click DOM fires next, so a drag never re-triggers openRow
+    var target = listDropTargetAt(e.clientX, e.clientY);
+    if (!target) return; // released outside the list entirely — no-op
+    if (target.row) {
+      var targetId = target.row.getAttribute('data-id');
+      if (targetId && targetId !== m.id && m.forbidden.indexOf(targetId) < 0) {
+        post({ command: 'setParent', id: m.id, value: targetId });
+      }
+    } else {
+      post({ command: 'setParent', id: m.id, value: '' }); // empty list area — un-parent
+    }
+  }
+  // Safety net mirroring cancelDrag(): window blur / mouseleave mid-drag never
+  // fires mouseup, so cancel without dropping to avoid a stuck ghost/highlight.
+  function cancelListDrag() { teardownListDrag(); }
+
+  function wireBoard() {
+    var board = el('board'); if (!board) return;
+    Array.prototype.forEach.call(board.querySelectorAll('.bcard'), function (card) {
+      card.addEventListener('mousedown', function (e) {
+        if (e.button !== 0) return;
+        if (e.target.closest('[data-act]')) return;      // chips handle their own clicks
+        md = { id: card.getAttribute('data-id'), el: card, x: e.clientX, y: e.clientY, dragging: false, ghost: null, col: null };
+      });
+      card.addEventListener('keydown', function (e) {
+        if (e.target.closest('[data-act]')) return;      // let chip buttons handle their own keys
+        if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openCardDetail(card.getAttribute('data-id')); }
+      });
+      var asg = card.querySelector('[data-act="assign"]');
+      if (asg) asg.addEventListener('click', function (e) { e.stopPropagation(); openAssignPopover(card, asg); });
+      var pts = card.querySelector('[data-act="points"]');
+      if (pts) pts.addEventListener('click', function (e) { e.stopPropagation(); openPointsPopover(card, pts); });
+      var mv = card.querySelector('[data-act="move"]');
+      if (mv) mv.addEventListener('click', function (e) { e.stopPropagation(); openMovePopover(card, mv); });
+      var keb = card.querySelector('[data-act="kebab"]');
+      if (keb) {
+        // The card's own mousedown handler above already skips arming a drag
+        // for any [data-act] target, but stop propagation explicitly too —
+        // pressing the kebab must never start a pointer-drag on the card.
+        keb.addEventListener('mousedown', function (e) { e.stopPropagation(); });
+        keb.addEventListener('click', function (e) {
+          e.stopPropagation();
+          var id = card.getAttribute('data-id');
+          var t = null; (state.tickets || []).forEach(function (x) { if (x.id === id) t = x; });
+          if (t) kebabMenu(keb, t);
+        });
+      }
+      // ⊟ sub-issue badge → drill the board down to this parent's subtree.
+      var sub = card.querySelector('[data-act="subtree"]');
+      if (sub) {
+        sub.addEventListener('mousedown', function (e) { e.stopPropagation(); });
+        sub.addEventListener('click', function (e) { e.stopPropagation(); drillTo(sub.getAttribute('data-sub')); });
+      }
+    });
+  }
+
+  // Sub-issue drill-down (Task 6 Step 4). Clicking a ⊟ badge narrows the view
+  // to that parent's subtree; a breadcrumb chip clears it. Single level.
+  function drillTo(id) {
+    if (!id) return;
+    state.subtreeFilter = id;
+    // Ensure the parent's children are visible in tree-mode list right away.
+    if (state.collapsed) state.collapsed[id] = false;
+    render();
+  }
+  function renderSubtreeCrumb() {
+    var c = el('subtreeCrumb'); if (!c) return;
+    var id = state.subtreeFilter;
+    var parent = id ? indexById(state.tickets)[id] : null;
+    // Stale filter (parent deleted / not in current root) — drop it silently.
+    if (!parent) {
+      if (id) state.subtreeFilter = null;
+      c.classList.add('hidden'); c.innerHTML = ''; return;
+    }
+    var n = (parent.children || []).length;
+    c.classList.remove('hidden');
+    c.innerHTML = '<span class="crumb-chip">' +
+      '<span class="crumb-label">' + esc(parent.title) + '</span>' +
+      '<span class="crumb-sep" aria-hidden="true">▸</span>' +
+      '<span class="crumb-n">' + n + (n === 1 ? ' sub-issue' : ' sub-issues') + '</span>' +
+      '<button type="button" class="crumb-x" aria-label="Clear sub-issue filter" title="Clear filter">✕</button>' +
+    '</span>';
+    var x = c.querySelector('.crumb-x');
+    if (x) x.onclick = function (e) { e.stopPropagation(); state.subtreeFilter = null; render(); };
+  }
+  function renderBanner() {
+    var b = el('banner'); if (!b) return;
+    if (state.binaryMissing) b.textContent = 'ti not found — set its path in Settings › Tools › TicGit UI';
+    else if (state.error) b.textContent = state.error;
+    else b.textContent = '';
+  }
+  function renderRoots() {
+    var sel = el('rootSelect'); if (!sel) return; sel.innerHTML = '';
+    var roots = state.roots || [];
+    roots.forEach(function (r) {
+      var o = document.createElement('option'); o.value = r; o.textContent = r;
+      if (r === state.activeRoot) o.selected = true; sel.appendChild(o);
+    });
+    // Single root (the common case) needs no switcher — keep the row clean.
+    sel.classList.toggle('hidden', roots.length <= 1);
+  }
+  // Count of active narrowing filters that live inside the Filters popover, so
+  // a collapsed filter is never silently forgotten. Status/search are visible
+  // on the primary row; sort orders rather than filters — all excluded.
+  function renderFilterBadge() {
+    var b = el('filtersCount'); if (!b) return;
+    var n = (view.assignee ? 1 : 0) + (view.tag ? 1 : 0) + (view.milestone ? 1 : 0);
+    if (n) { b.textContent = n; b.classList.remove('hidden'); }
+    else { b.textContent = ''; b.classList.add('hidden'); }
+  }
+  function renderStatusSeg() {
+    var seg = el('statusSeg'); if (!seg) return;
+    Array.prototype.forEach.call(seg.querySelectorAll('button'), function (b) {
+      var on = (b.getAttribute('data-status') || '') === view.status;
+      b.classList.toggle('on', on);
+      b.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
+  }
+  function renderFacets() {
+    // assignee options
+    var aSel = el('assigneeSel');
+    if (aSel) {
+      // if @me was selected but the current repo has no user.email, don't leave
+      // the filter set to an option that won't render (label/filter would desync)
+      if (!state.currentUser && view.assignee === '@me') view.assignee = '';
+      var cur = view.assignee;
+      var seen = {}; var emails = [];
+      (state.tickets || []).forEach(function (t) {
+        if (t.assigned && !seen[t.assigned]) { seen[t.assigned] = 1; emails.push(t.assigned); }
+      });
+      emails.sort();
+      var meOpt = state.currentUser ? '<option value="@me">Me</option>' : '';
+      aSel.innerHTML = '<option value="">Anyone</option>' + meOpt + '<option value="@none">Unassigned</option>' +
+        emails.map(function (e) { return '<option value="' + esc(e) + '">' + esc(e) + '</option>'; }).join('');
+      aSel.value = cur;
+    }
+    // tag options
+    var tSel = el('tagFilter');
+    if (tSel) {
+      var curT = view.tag; var seenT = {}; var tags = [];
+      (state.tickets || []).forEach(function (t) {
+        (t.tags || []).forEach(function (x) { if (!seenT[x]) { seenT[x] = 1; tags.push(x); } });
+      });
+      tags.sort();
+      tSel.innerHTML = '<option value="">Any tag</option>' +
+        tags.map(function (x) { return '<option value="' + esc(x) + '">' + esc(x) + '</option>'; }).join('');
+      tSel.value = curT;
+    }
+    // milestone options
+    var mSel = el('milestoneFilter');
+    if (mSel) {
+      var curM = view.milestone; var seenM = {}; var mils = [];
+      (state.tickets || []).forEach(function (t) {
+        if (t.milestone && !seenM[t.milestone]) { seenM[t.milestone] = 1; mils.push(t.milestone); }
+      });
+      mils.sort();
+      mSel.innerHTML = '<option value="">Any milestone</option>' +
+        mils.map(function (x) { return '<option value="' + esc(x) + '">' + esc(x) + '</option>'; }).join('');
+      mSel.value = curM;
+    }
+    // saved views (action selector — always resets to the placeholder)
+    var vSel = el('savedViewSel');
+    if (vSel) {
+      var views = state.savedViews || [];
+      vSel.innerHTML = '<option value="">Saved view…</option>' +
+        views.map(function (v, i) { return '<option value="' + i + '">' + esc(v.name) + '</option>'; }).join('');
+      vSel.value = '';
+    }
+    // delete-view button is only actionable when there are views to delete
+    var delBtn = el('btnDelView');
+    if (delBtn) delBtn.disabled = !(state.savedViews || []).length;
+  }
+
+  // Translate a saved view's ti-flag filter set into the client-side `view`
+  // object. Only dimensions the toolbar can display are honored, so every
+  // applied filter stays visible in a control: a specific --state collapses to
+  // its open/closed status category; --milestone has no ti-list flag, so it is
+  // cleared. Then re-render so all controls reflect the applied view.
+  function applySavedView(v) {
+    if (!v) return;
+    if (v.state) view.status = meta(v.state).x ? 'closed' : 'open';
+    else if (v.status === 'open' || v.status === 'closed') view.status = v.status;
+    else view.status = '';
+    view.tag = v.tag || '';
+    view.assignee = v.assigned || '';
+    view.search = v.search || '';
+    view.milestone = '';
+    if (v.order) {
+      var parts = v.order.split('.');
+      var known = { created: 1, state: 1, points: 1, priority: 1, assigned: 1, title: 1 };
+      if (known[parts[0]]) {
+        view.sortKey = parts[0];
+        if (parts[1] === 'asc' || parts[1] === 'desc') view.sortDir = parts[1];
+      }
+    }
+    // render() re-syncs the status segment and facet selects from `view`, but
+    // not the free-text search box or the sort controls — do those here.
+    var sb = el('searchBox'); if (sb) sb.value = view.search;
+    var sk = el('sortKey'); if (sk) sk.value = view.sortKey;
+    var sd = el('sortDir');
+    if (sd) { sd.setAttribute('data-dir', view.sortDir); sd.textContent = view.sortDir === 'asc' ? '↑' : '↓'; }
+    render();
+  }
+  function renderList() {
+    if (ld) cancelListDrag(); // a background re-render mid-drag would detach the dragged node
+    var ul = el('list'); if (!ul) return;
+    var prevScroll = ul.scrollTop;
+    ul.innerHTML = '';
+    var rows = applyView(state.tickets, view);
+    if (!rows.length) {
+      var empty = document.createElement('li');
+      empty.className = 'list-empty'; empty.textContent = 'No tickets match';
+      ul.appendChild(empty); return;
+    }
+    var byId = indexById(state.tickets);
+    var flat = state.listMode === 'flat' || hierarchyBroken();
+    var nodes = flat
+      ? rows.map(function (t) { return { t: t, depth: 0, hasKids: false, collapsed: false }; })
+      : treeOrder(rows, byId);
+    nodes.forEach(function (node) {
+      var t = node.t;
+      var m = meta(t.state);
+      var li = document.createElement('li');
+      var selected = t.id === state.selectedId;
+      var bs = blockedState(t, byId);
+      li.className = 'row' + (selected ? ' sel' : '') + (m.x ? ' done' : '') + (bs === 'blocked' ? ' blocked' : '');
+      li.style.paddingLeft = (10 + node.depth * 16) + 'px';
+      li.setAttribute('role', 'option');
+      li.setAttribute('tabindex', '0');
+      li.setAttribute('data-id', t.id);
+      li.setAttribute('aria-selected', selected ? 'true' : 'false');
+      var label = t.title + (t.state ? ', ' + t.state : '') +
+        (t.assigned ? ', assigned ' + t.assigned : ', unassigned') +
+        (t.priority ? ', priority ' + t.priority : '') +
+        (t.points ? ', ' + t.points + ' points' : '');
+      li.setAttribute('aria-label', label);
+      // disclosure triangle (tree mode, parent with children); an empty
+      // spacer otherwise so every row keeps the same grid alignment.
+      var disc = (!flat && node.hasKids)
+        ? '<span class="disc" data-disc="' + esc(t.id) + '" role="button" aria-hidden="true">' +
+            (node.collapsed ? '▶' : '▼') + '</span>'
+        : '<span class="disc empty" aria-hidden="true"></span>';
+      var idShort = String(t.id || '').slice(0, 4);
+      li.innerHTML = disc +
+        '<span class="st" aria-hidden="true">' + dot(t.state) + '</span>' +
+        '<span class="main"><div class="title">' + esc(t.title) + relBadges(t, byId) + '</div>' +
+          '<div class="sub"><span class="id">#' + esc(idShort) + '</span>' + chip(t.state) +
+            (t.milestone ? '<span>· ' + esc(t.milestone) + '</span>' : '') + '</div></span>' +
+        '<span class="right" aria-hidden="true">' +
+          (t.priority ? '<span class="pri" title="Priority">P' + esc(t.priority) + '</span>' : '') +
+          (t.assigned ? '<span class="who">' + esc(initials(t.assigned)) + '</span>'
+                      : '<span class="who none">·</span>') +
+          '<span class="pts">' + (t.points ? esc(t.points) : '–') + '</span>' +
+          '<button type="button" class="kebab" data-act="kebab" aria-label="Relationship actions">⋮</button></span>';
+      // renderList() rebuilds every row, so after selecting we re-focus the
+      // freshly-created node for this ticket — otherwise a keyboard Enter drops
+      // focus to <body> and the user loses their place.
+      function openRow() {
+        state.selectedId = t.id; post({ command: 'show', id: t.id }); renderList();
+        var again = ul.querySelector('li.row[data-id="' + t.id + '"]');
+        if (again) again.focus();
+      }
+      // A parent badge (⊟/↳, from relBadges) navigates to that related
+      // ticket instead of opening/selecting the current row.
+      function goToRelated(id) {
+        state.selectedId = id; post({ command: 'show', id: id }); renderList();
+        var again = ul.querySelector('li.row[data-id="' + id + '"]');
+        if (again) again.focus();
+      }
+      li.onclick = openRow;
+      li.onkeydown = function (e) {
+        if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openRow(); }
+        else if (e.key === 'ArrowDown') { e.preventDefault(); if (li.nextElementSibling) li.nextElementSibling.focus(); }
+        else if (e.key === 'ArrowUp') { e.preventDefault(); if (li.previousElementSibling) li.previousElementSibling.focus(); }
+        else if (e.key === 'ArrowLeft' && !flat && node.hasKids && !node.collapsed) {
+          e.preventDefault(); state.collapsed[t.id] = true; renderList();
+        } else if (e.key === 'ArrowRight' && !flat && node.hasKids && node.collapsed) {
+          e.preventDefault(); state.collapsed[t.id] = false; renderList();
+        }
+      };
+      var dEl = li.querySelector('[data-disc]');
+      if (dEl) dEl.onclick = function (e) {
+        e.stopPropagation(); state.collapsed[t.id] = !state.collapsed[t.id]; renderList();
+      };
+      var relEl = li.querySelector('[data-rel]');
+      if (relEl) relEl.onclick = function (e) {
+        e.stopPropagation(); goToRelated(relEl.getAttribute('data-rel'));
+      };
+      // The ⊟ sub-issue badge drills the view down to this parent's subtree.
+      var subEl = li.querySelector('[data-act="subtree"]');
+      if (subEl) {
+        subEl.onclick = function (e) { e.stopPropagation(); drillTo(subEl.getAttribute('data-sub')); };
+        subEl.onkeydown = function (e) {
+          if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); drillTo(subEl.getAttribute('data-sub')); }
+        };
+      }
+      var kebabBtn = li.querySelector('[data-act="kebab"]');
+      if (kebabBtn) kebabBtn.onclick = function (e) {
+        e.stopPropagation(); kebabMenu(kebabBtn, t);
+      };
+      // Arm a possible drag-to-nest (Task 13). Left button only; bail for the
+      // kebab/other [data-act] controls and the disclosure triangle so they
+      // keep handling their own clicks untouched. Actual dragging only starts
+      // once onListMouseMove sees the pointer clear a small threshold — below
+      // that this stays a normal click, handled by li.onclick above.
+      li.addEventListener('mousedown', function (e) {
+        if (e.button !== 0) return;
+        if (e.target.closest('[data-act]')) return;
+        if (e.target.closest('[data-disc]')) return;
+        ld = {
+          id: t.id, el: li, x: e.clientX, y: e.clientY, dragging: false, ghost: null, overRow: null,
+          forbidden: [t.id].concat(descendantIds(t))
+        };
+      });
+      ul.appendChild(li);
+    });
+    ul.scrollTop = prevScroll;
+  }
+  // Resolve a relation id to a clickable chip. Falls back to a short id when
+  // the target isn't in the currently loaded ticket list (filtered/closed).
+  function relLink(id) {
+    var found = null, list = state.tickets || [];
+    for (var i = 0; i < list.length; i++) { if (list[i].id === id) { found = list[i]; break; } }
+    var label = found ? found.title : ('#' + String(id).slice(0, 8));
+    return '<button class="rel-link" data-rel="' + esc(id) + '">' + esc(label) + '</button>';
+  }
+  // Build one labeled row for a group of relation ids; returns '' when empty.
+  // Read-only — used for "Blocks", which is derived from other tickets'
+  // dependsOn and has no direct unlink action of its own.
+  function relRow(label, ids) {
+    if (!ids || !ids.length) return '';
+    return '<div class="rel-row"><span class="rel-lbl">' + esc(label) + '</span>' +
+           '<span class="rel-items">' + ids.map(relLink).join('') + '</span></div>';
+  }
+  // Same as relRow, but each chip also gets a ✕ unlink control. xAttr(id)
+  // returns the data-* attributes (as a string) that identify what that
+  // particular ✕ should do — renderDetail wires the actual click handlers
+  // after the HTML is injected, keyed off those attributes.
+  function relRowEditable(label, ids, xAttr) {
+    if (!ids || !ids.length) return '';
+    var items = ids.map(function (id) {
+      return '<span class="rel-item">' + relLink(id) +
+        '<button type="button" class="rel-x" ' + xAttr(id) + '>✕</button></span>';
+    }).join('');
+    return '<div class="rel-row"><span class="rel-lbl">' + esc(label) + '</span>' +
+           '<span class="rel-items">' + items + '</span></div>';
+  }
+  // Assemble the whole Relations section. Always renders (even with zero
+  // relations) so the ＋ sub-issue / ＋ depends on affordances stay reachable.
+  function relationsSection(t) {
+    var parentIds = t.parent ? [t.parent] : [];
+    var rows =
+      relRowEditable('Parent', parentIds, function () {
+        return 'data-unlink-parent="' + esc(t.id) + '" title="Remove parent"';
+      }) +
+      relRowEditable('Sub-issues', t.children, function (id) {
+        return 'data-unlink-child="' + esc(id) + '" title="Remove sub-issue"';
+      }) +
+      relRowEditable('Depends on', t.dependsOn, function (id) {
+        return 'data-unlink-dep="' + esc(id) + '" data-for="' + esc(t.id) + '" title="Remove dependency"';
+      }) +
+      relRow('Blocks', t.blocks);
+    var actions = '<div class="rel-actions">' +
+        '<button type="button" class="rel-add" data-act="addparent" data-addparent="' + esc(t.id) + '">＋ sub-issue</button>' +
+        '<button type="button" class="rel-add" data-act="adddep" data-adddep="' + esc(t.id) + '">＋ depends on</button>' +
+      '</div>';
+    return '<div class="relations"><p class="lbl">Relations</p>' + rows + actions + '</div>';
+  }
+  function renderDetail(target) {
+    var d = target || el('detail'); if (!d) return;
+    var t = state.detailTicket;
+    if (!t) { d.innerHTML = '<div class="placeholder">Select a ticket</div>'; return; }
+    var idShort = String(t.id || '').slice(0, 8);
+    var tags = (t.tags || []).map(function (x) { return '<span class="tag">' + esc(x) + '</span>'; }).join('');
+    var cmts = (t.comments || []).map(function (c) {
+      return '<div class="cmt"><div class="h"><b>' + esc(c.author || '') + '</b></div>' +
+             '<div class="b">' + esc(c.text || '') + '</div></div>';
+    }).join('');
+    d.innerHTML =
+      '<div class="d-head"><h2>' + esc(t.title) + '</h2>' +
+        '<div class="meta">' + chip(t.state) +
+          '<span class="kv">id <b>#' + esc(idShort) + '</b></span>' +
+          '<span class="kv">assignee <b>' + esc(t.assigned || '—') + '</b></span>' +
+          '<span class="kv">points <b>' + esc(t.points || '–') + '</b></span>' +
+          '<span class="kv">priority <b>' + esc(t.priority || '–') + '</b></span>' +
+          '<span class="kv">milestone <b>' + esc(t.milestone || '—') + '</b></span>' +
+        '</div>' +
+        (tags ? '<div class="tags">' + tags + '</div>' : '') +
+      '</div>' +
+      '<div class="d-body">' +
+        '<p class="lbl">Description</p>' +
+        '<div class="desc">' + (t.description ? mdish(t.description) : '<span class="empty">No description</span>') + '</div>' +
+        relationsSection(t) +
+        (cmts ? '<div class="cmts">' + cmts + '</div>' : '') +
+        '<div class="cmt-add">' +
+          '<textarea class="cmtBox" rows="2" placeholder="Add a comment…"></textarea>' +
+          '<div class="row-end"><button class="cmtSend tbtn primary">Comment</button></div>' +
+        '</div>' +
+      '</div>' +
+      '<div class="actions">' +
+        '<button class="abtn btnEdit">Edit…</button>' +
+        '<button class="abtn btnCheckout">Checkout</button>' +
+      '</div>';
+    d.querySelector('.btnEdit').onclick = function () { hideDetailOverlay(); openEdit(t); };
+    d.querySelector('.btnCheckout').onclick = function () { post({ command: 'checkout', id: t.id }); };
+    var send = d.querySelector('.cmtSend');
+    if (send) send.onclick = function () {
+      var v = d.querySelector('.cmtBox').value.trim();
+      if (v) post({ command: 'comment', id: t.id, value: v });
+    };
+    Array.prototype.forEach.call(d.querySelectorAll('.rel-link'), function (b) {
+      b.onclick = function () { openCardDetail(b.getAttribute('data-rel')); };
+    });
+    // Relations: unlink controls (✕) — each posts the write directly, no picker.
+    Array.prototype.forEach.call(d.querySelectorAll('[data-unlink-parent]'), function (b) {
+      b.onclick = function (e) { e.stopPropagation(); post({ command: 'setParent', id: b.getAttribute('data-unlink-parent'), value: '' }); };
+    });
+    Array.prototype.forEach.call(d.querySelectorAll('[data-unlink-child]'), function (b) {
+      b.onclick = function (e) { e.stopPropagation(); post({ command: 'setParent', id: b.getAttribute('data-unlink-child'), value: '' }); };
+    });
+    Array.prototype.forEach.call(d.querySelectorAll('[data-unlink-dep]'), function (b) {
+      b.onclick = function (e) {
+        e.stopPropagation();
+        post({ command: 'removeDep', id: b.getAttribute('data-for'), value: b.getAttribute('data-unlink-dep') });
+      };
+    });
+    // Relations: add controls — open the shared ticket picker anchored to the button.
+    var addParentBtn = d.querySelector('[data-addparent]');
+    if (addParentBtn) addParentBtn.onclick = function (e) {
+      e.stopPropagation();
+      var exclude = [t.id].concat(descendantIds(t));
+      ticketPicker(addParentBtn, exclude, function (pickedId) {
+        post({ command: 'setParent', id: pickedId, value: t.id });
+      });
+    };
+    var addDepBtn = d.querySelector('[data-adddep]');
+    if (addDepBtn) addDepBtn.onclick = function (e) {
+      e.stopPropagation();
+      var exclude = [t.id].concat(t.dependsOn || []);
+      ticketPicker(addDepBtn, exclude, function (pickedId) {
+        post({ command: 'addDep', id: t.id, value: pickedId });
+      });
+    };
+  }
+  function hideDetailOverlay() {
+    boardDetailOpen = false;
+    var o = el('detailOverlay'); if (o) o.classList.add('hidden');
+    if (detailTrap && o) { o.removeEventListener('keydown', detailTrap); detailTrap = null; }
+    if (restoreFocusTo && restoreFocusTo.focus) restoreFocusTo.focus();
+    restoreFocusTo = null;
+  }
+
+  // --- overlay ---
+  function showOverlay(mode, title) {
+    ov.mode = mode;
+    el('ovTitle').textContent = title;
+    el('ovError').textContent = '';
+    Array.prototype.forEach.call(document.querySelectorAll('.edit-only'), function (n) {
+      if (mode === 'edit') n.classList.remove('hidden'); else n.classList.add('hidden');
+    });
+    Array.prototype.forEach.call(document.querySelectorAll('.create-only'), function (n) {
+      if (mode === 'create') n.classList.remove('hidden'); else n.classList.add('hidden');
+    });
+    restoreFocusTo = document.activeElement;
+    el('overlay').classList.remove('hidden');
+    ovTrap = trapFocus(el('overlay'));
+    el('fTitle').focus();
+  }
+  function hideOverlay() {
+    el('overlay').classList.add('hidden');
+    if (ovTrap) { el('overlay').removeEventListener('keydown', ovTrap); ovTrap = null; }
+    ov.mode = null; ov.id = null; ov.original = null;
+    if (restoreFocusTo && restoreFocusTo.focus) restoreFocusTo.focus();
+    restoreFocusTo = null;
+  }
+  function openCreate() {
+    ov.id = null; ov.original = null;
+    el('fTitle').value = ''; el('fDesc').value = ''; el('fAssigned').value = ''; el('fTags').value = '';
+    el('fState').value = 'new'; el('fPoints').value = ''; el('fPriority').value = ''; el('fMilestone').value = '';
+    newTicketParentId = null;
+    renderNewParentField();
+    showOverlay('create', 'New Ticket');
+  }
+  function openEdit(t) {
+    ov.id = t.id; ov.original = t;
+    el('fTitle').value = t.title || ''; el('fDesc').value = t.description || '';
+    el('fAssigned').value = t.assigned || ''; el('fTags').value = (t.tags || []).join(', ');
+    el('fState').value = t.state || 'new'; el('fPoints').value = t.points || '';
+    el('fPriority').value = t.priority || ''; el('fMilestone').value = t.milestone || '';
+    showOverlay('edit', 'Edit Ticket');
+  }
+  function saveOverlay() {
+    var title = el('fTitle').value.trim();
+    if (!title) { el('ovError').textContent = 'Title is required'; return; }
+    if (ov.mode === 'create') {
+      post({ command: 'create', title: title, description: el('fDesc').value.trim(),
+             tags: el('fTags').value.trim(), assigned: el('fAssigned').value.trim(),
+             parent: (el('new-parent') || {}).value || '' });
+      newTicketParentId = null;
+      hideOverlay(); return;
+    }
+    // edit: diff against original
+    var o = ov.original || {};
+    var changes = { id: ov.id };
+    var newDesc = el('fDesc').value.trim();
+    if (title !== (o.title || '') || newDesc !== (o.description || '')) {
+      changes.title = title; changes.description = newDesc; // edit rewrites both
+    }
+    var st = el('fState').value;
+    if (st && st !== (o.state || '')) changes.state = st;
+    var asg = el('fAssigned').value.trim();
+    if (asg !== (o.assigned || '')) changes.assigned = asg;
+    var pts = el('fPoints').value.trim();
+    if (pts && pts !== (o.points || '')) changes.points = pts;
+    // No truthy guard: blanking a set priority sends "" so the bridge clears it.
+    var pri = el('fPriority').value.trim();
+    if (pri !== (o.priority || '')) changes.priority = pri;
+    var ms = el('fMilestone').value.trim();
+    if (ms && ms !== (o.milestone || '')) changes.milestone = ms;
+    // tags diff
+    var oldTags = (o.tags || []);
+    var newTags = el('fTags').value.split(',').map(function (x) { return x.trim(); }).filter(Boolean);
+    var add = newTags.filter(function (x) { return oldTags.indexOf(x) < 0; });
+    var remove = oldTags.filter(function (x) { return newTags.indexOf(x) < 0; });
+    if (add.length) changes.tagsAdd = add.join(',');
+    if (remove.length) changes.tagsRemove = remove.join(',');
+
+    var keys = Object.keys(changes).filter(function (k) { return k !== 'id'; });
+    if (keys.length) post({ command: 'editBatch', id: ov.id, title: changes.title, description: changes.description,
+      state: changes.state, assigned: changes.assigned, points: changes.points,
+      priority: changes.priority, milestone: changes.milestone,
+      tagsAdd: changes.tagsAdd, tagsRemove: changes.tagsRemove });
+    hideOverlay();
+  }
+
+  // --- save-view modal (names the current filter set for `ti views save`) ---
+  // Only dimensions ti's `list`/`views` can round-trip are sent; milestone and
+  // the client-only free-text search have no view flag and are dropped. '@me'
+  // resolves to the real email; '@none' (unassigned) has no --assigned flag.
+  function currentFilterMessage(name) {
+    var msg = { command: 'saveView', name: name };
+    if (view.status === 'open' || view.status === 'closed') msg.status = view.status;
+    if (view.tag) msg.tag = view.tag;
+    if (view.assignee === '@me') { if (state.currentUser) msg.assigned = state.currentUser; }
+    else if (view.assignee && view.assignee !== '@none') msg.assigned = view.assignee;
+    var okSort = { created: 1, state: 1, title: 1, assigned: 1, priority: 1 };
+    if (okSort[view.sortKey]) msg.order = view.sortKey + '.' + view.sortDir;
+    return msg;
+  }
+  function showViewOverlay() {
+    el('vovError').textContent = '';
+    el('fViewName').value = '';
+    restoreFocusTo = document.activeElement;
+    el('viewOverlay').classList.remove('hidden');
+    viewTrap = trapFocus(el('viewOverlay'));
+    el('fViewName').focus();
+  }
+  function hideViewOverlay() {
+    el('viewOverlay').classList.add('hidden');
+    if (viewTrap) { el('viewOverlay').removeEventListener('keydown', viewTrap); viewTrap = null; }
+    if (restoreFocusTo && restoreFocusTo.focus) restoreFocusTo.focus();
+    restoreFocusTo = null;
+  }
+  function saveViewSubmit() {
+    var name = el('fViewName').value.trim();
+    if (!name) { el('vovError').textContent = 'Name is required'; return; }
+    post(currentFilterMessage(name));
+    hideViewOverlay();
+  }
+
+  // --- delete-view modal ---
+  function showDelViewOverlay() {
+    var views = state.savedViews || [];
+    if (!views.length) return;
+    el('dvovError').textContent = '';
+    el('fDelView').innerHTML = views.map(function (v) {
+      return '<option value="' + esc(v.name) + '">' + esc(v.name) + '</option>';
+    }).join('');
+    restoreFocusTo = document.activeElement;
+    el('delViewOverlay').classList.remove('hidden');
+    delViewTrap = trapFocus(el('delViewOverlay'));
+    el('fDelView').focus();
+  }
+  function hideDelViewOverlay() {
+    el('delViewOverlay').classList.add('hidden');
+    if (delViewTrap) { el('delViewOverlay').removeEventListener('keydown', delViewTrap); delViewTrap = null; }
+    if (restoreFocusTo && restoreFocusTo.focus) restoreFocusTo.focus();
+    restoreFocusTo = null;
+  }
+  function delViewSubmit() {
+    var name = el('fDelView').value;
+    if (!name) { el('dvovError').textContent = 'Select a view'; return; }
+    post({ command: 'deleteView', value: name });
+    hideDelViewOverlay();
+  }
+
+  function render() {
+    renderBanner(); renderRoots(); renderStatusSeg(); renderViewSeg(); renderToolbarHints(); renderFacets(); renderFilterBadge(); renderSubtreeCrumb();
+    var boardMode = view.mode === 'board';
+    el('layout').classList.toggle('hidden', boardMode);
+    el('board').classList.toggle('hidden', !boardMode);
+    el('boardModes').classList.toggle('hidden', !boardMode);
+    if (boardMode) { renderBoard(); }
+    else { renderList(); renderDetail(el('detail')); }
+  }
+
+  window.__ticgitRender = function (initial) { setState(initial || {}); };
+  window.addEventListener('message', function (e) {
+    var m = e.data; if (!m) return;
+    if (m.command === 'state') setState(m.state || {});
+    else if (m.command === 'detail') {
+      state.detailTicket = m.ticket || null;
+      if (view.mode === 'board') {
+        if (state.detailTicket) {
+          renderDetail(el('detailCard'));
+          if (boardDetailOpen) {
+            var dov = el('detailOverlay');
+            dov.classList.remove('hidden');
+            if (!detailTrap) detailTrap = trapFocus(dov);
+            var first = focusables(el('detailCard'))[0]; if (first) first.focus();
+          }
+        }
+      } else { render(); }
+    }
+  });
+
+  // A text-entry element has focus — suppress letter/arrow shortcuts (Esc still allowed).
+  function isTyping() {
+    var a = document.activeElement;
+    if (!a) return false;
+    var tag = a.tagName;
+    return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || a.isContentEditable === true;
+  }
+  // Any modal surface open — global shortcuts stand down so the modal owns the keys.
+  function overlayOpen() {
+    return !el('overlay').classList.contains('hidden') ||
+           !el('detailOverlay').classList.contains('hidden') ||
+           !el('viewOverlay').classList.contains('hidden') ||
+           !el('delViewOverlay').classList.contains('hidden') ||
+           !!openPop;
+  }
+
+  // List: when focus is outside the list, an arrow grabs the first (Down) or
+  // last (Up) visible row. Once a row is focused, its own onkeydown owns
+  // row-to-row movement, so we bail out here to avoid double-handling.
+  function handleListArrow(e) {
+    var a = document.activeElement;
+    if (a && a.classList && a.classList.contains('row')) return;
+    if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
+    var ul = el('list'); if (!ul) return;
+    var rows = ul.querySelectorAll('li.row');
+    if (!rows.length) return;
+    e.preventDefault();
+    if (e.key === 'ArrowDown') rows[0].focus();
+    else rows[rows.length - 1].focus();
+  }
+  // Board: 2D roving over columns × cards, computed live from the DOM.
+  // Up/Down move within a column (clamped); Left/Right jump to the same index
+  // (clamped) in the nearest non-empty column. No wrapping.
+  function handleBoardArrow(e) {
+    var board = el('board'); if (!board) return;
+    var cols = Array.prototype.slice.call(board.querySelectorAll('.bcol'));
+    if (!cols.length) return;
+    function cardsOf(col) { return Array.prototype.slice.call(col.querySelectorAll('.bcard')); }
+    e.preventDefault();
+    var a = document.activeElement;
+    var card = (a && a.classList && a.classList.contains('bcard')) ? a
+             : (a && a.closest ? a.closest('.bcard') : null);
+    if (!card) { // nothing focused: grab first card of first non-empty column
+      for (var i = 0; i < cols.length; i++) {
+        var cs = cardsOf(cols[i]); if (cs.length) { cs[0].focus(); return; }
+      }
+      return;
+    }
+    var colEl = card.closest('.bcol');
+    var colIdx = cols.indexOf(colEl);
+    var cards = cardsOf(colEl);
+    var cardIdx = cards.indexOf(card);
+    var k = e.key;
+    if (k === 'ArrowDown') { if (cardIdx + 1 < cards.length) cards[cardIdx + 1].focus(); }
+    else if (k === 'ArrowUp') { if (cardIdx - 1 >= 0) cards[cardIdx - 1].focus(); }
+    else if (k === 'ArrowLeft' || k === 'ArrowRight') {
+      var step = k === 'ArrowRight' ? 1 : -1;
+      for (var j = colIdx + step; j >= 0 && j < cols.length; j += step) {
+        var target = cardsOf(cols[j]);
+        if (target.length) { target[Math.min(cardIdx, target.length - 1)].focus(); return; }
+      }
+    }
+  }
+
+  var searchTimer = null;
+
+  document.addEventListener('DOMContentLoaded', function () {
+    el('btnRefresh').onclick = function () { post({ command: 'refresh' }); };
+    el('btnNew').onclick = function () { openCreate(); };
+    el('btnFilters').onclick = function (e) { e.stopPropagation(); openDropdown(el('filterPanel'), el('btnFilters')); };
+    el('btnOverflow').onclick = function (e) { e.stopPropagation(); openDropdown(el('overflowMenu'), el('btnOverflow')); };
+    el('btnSync').onclick = function () { closePop(); post({ command: 'sync' }); };
+    el('btnPush').onclick = function () { closePop(); post({ command: 'push' }); };
+    el('btnImport').onclick = function () { closePop(); post({ command: 'importGh' }); };
+    el('rootSelect').onchange = function (e) { post({ command: 'setRoot', root: e.target.value }); };
+
+    el('searchBox').oninput = function (e) {
+      var val = e.target.value;
+      if (searchTimer) clearTimeout(searchTimer);
+      searchTimer = setTimeout(function () { view.search = val; renderList(); }, 120);
+    };
+    el('assigneeSel').onchange = function (e) { view.assignee = e.target.value; renderFilterBadge(); renderList(); };
+    el('tagFilter').onchange = function (e) { view.tag = e.target.value; renderFilterBadge(); renderList(); };
+    el('milestoneFilter').onchange = function (e) { view.milestone = e.target.value; renderFilterBadge(); renderList(); };
+    el('savedViewSel').onchange = function (e) {
+      var idx = e.target.value;
+      e.target.value = ''; // reset immediately — it applies an action, holds no state
+      if (idx !== '') applySavedView((state.savedViews || [])[parseInt(idx, 10)]);
+    };
+    el('sortKey').onchange = function (e) { view.sortKey = e.target.value; renderList(); };
+    el('sortDir').onclick = function () {
+      view.sortDir = view.sortDir === 'asc' ? 'desc' : 'asc';
+      el('sortDir').setAttribute('data-dir', view.sortDir);
+      el('sortDir').textContent = view.sortDir === 'asc' ? '↑' : '↓';
+      renderList();
+    };
+    Array.prototype.forEach.call(el('statusSeg').querySelectorAll('button'), function (b) {
+      b.onclick = function () {
+        view.status = b.getAttribute('data-status') || '';
+        renderStatusSeg(); renderList();
+      };
+    });
+    Array.prototype.forEach.call(el('viewSeg').querySelectorAll('button'), function (b) {
+      b.onclick = function () {
+        view.mode = b.getAttribute('data-mode') || 'list';
+        hideDetailOverlay();
+        render();
+      };
+    });
+    Array.prototype.forEach.call(el('boardModes').querySelectorAll('button'), function (b) {
+      b.onclick = function () {
+        state.boardMode = b.getAttribute('data-board-mode') || 'columns';
+        renderBoard();
+      };
+    });
+    document.addEventListener('click', function (e) {
+      if (openPop && !openPop.contains(e.target) && !e.target.closest('[data-act]')) closePop();
+    });
+    document.addEventListener('mousemove', onBoardMouseMove);
+    document.addEventListener('mouseup', onBoardMouseUp);
+    window.addEventListener('blur', cancelDrag);
+    document.addEventListener('mouseleave', cancelDrag);
+    document.addEventListener('mousemove', onListMouseMove);
+    document.addEventListener('mouseup', onListMouseUp);
+    window.addEventListener('blur', cancelListDrag);
+    document.addEventListener('mouseleave', cancelListDrag);
+    // A completed list drag still fires a native 'click' afterward; swallow
+    // exactly that one click (capture phase, so it never reaches li.onclick)
+    // so a drag never re-opens/re-selects the dragged or dropped-on row.
+    document.addEventListener('click', function (e) {
+      if (listJustDragged) { listJustDragged = false; e.stopPropagation(); e.preventDefault(); }
+    }, true);
+    el('detailOverlay').addEventListener('click', function (e) {
+      if (e.target === el('detailOverlay')) hideDetailOverlay();
+    });
+
+    el('ovCancel').onclick = function () { hideOverlay(); };
+    el('ovSave').onclick = function () { saveOverlay(); };
+    el('overlay').addEventListener('click', function (e) { if (e.target === el('overlay')) hideOverlay(); });
+    el('btnSaveView').onclick = function () { closePop(); showViewOverlay(); };
+    el('vovCancel').onclick = function () { hideViewOverlay(); };
+    el('vovSave').onclick = function () { saveViewSubmit(); };
+    el('viewOverlay').addEventListener('click', function (e) { if (e.target === el('viewOverlay')) hideViewOverlay(); });
+    el('btnDelView').onclick = function () { closePop(); showDelViewOverlay(); };
+    el('dvovCancel').onclick = function () { hideDelViewOverlay(); };
+    el('dvovDelete').onclick = function () { delViewSubmit(); };
+    el('delViewOverlay').addEventListener('click', function (e) { if (e.target === el('delViewOverlay')) hideDelViewOverlay(); });
+    document.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape' && openPop) { closePop(); return; }
+      if (e.key === 'Escape' && !el('detailOverlay').classList.contains('hidden')) { hideDetailOverlay(); return; }
+      if (!el('delViewOverlay').classList.contains('hidden')) {
+        // No Enter-to-confirm: deletion is destructive, require the explicit click.
+        if (e.key === 'Escape') hideDelViewOverlay();
+        return;
+      }
+      if (!el('viewOverlay').classList.contains('hidden')) {
+        if (e.key === 'Escape') hideViewOverlay();
+        else if (e.key === 'Enter') saveViewSubmit(); // single field — plain Enter submits
+        return;
+      }
+      if (el('overlay').classList.contains('hidden')) return;
+      if (e.key === 'Escape') hideOverlay();
+      else if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) saveOverlay();
+    });
+
+    // Global keyboard shortcuts. Runs alongside the overlay Esc/save handler
+    // above; the two never act on the same key in the same state.
+    document.addEventListener('keydown', function (e) {
+      if (e.metaKey || e.ctrlKey || e.altKey) return; // modifier combos handled elsewhere
+      if (e.key === 'Escape') {
+        // The overlay Esc chain is handled by the other listener; here we only
+        // release the search box when nothing else is open.
+        if (!overlayOpen() && document.activeElement === el('searchBox')) el('searchBox').blur();
+        return;
+      }
+      if (isTyping() || overlayOpen()) return; // no letter/arrow shortcuts while typing or in a modal
+      var k = e.key;
+      if (k === 'n') { e.preventDefault(); openCreate(); return; }
+      if (k === 'r') { e.preventDefault(); post({ command: 'refresh' }); return; }
+      if (k === '/') { e.preventDefault(); el('searchBox').focus(); return; }
+      if (k === 'ArrowUp' || k === 'ArrowDown' || k === 'ArrowLeft' || k === 'ArrowRight') {
+        if (view.mode === 'board') handleBoardArrow(e);
+        else handleListArrow(e);
+      }
+    });
+  });
+})();

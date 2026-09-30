@@ -1,0 +1,47 @@
+{
+  "name": "ticgit-ui",
+  "displayName": "TicGit UI",
+  "description": "Ticket list, board and detail views for TicGit, the git-native ticket system.",
+  "version": "0.0.1",
+  "publisher": "scual",
+  "private": true,
+  "engines": {
+    "vscode": "^1.90.0"
+  },
+  "categories": [
+    "Other"
+  ],
+  "main": "./dist/extension.js",
+  "contributes": {
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "ticgit",
+          "title": "TicGit",
+          "icon": "media/ticgit.svg"
+        }
+      ]
+    },
+    "views": {
+      "ticgit": [
+        {
+          "type": "webview",
+          "id": "ticgit.view",
+          "name": "Tickets"
+        }
+      ]
+    }
+  },
+  "scripts": {
+    "build": "node esbuild.mjs",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.3",
+    "@types/vscode": "^1.138.0",
+    "esbuild": "^0.28.2",
+    "typescript": "^7.0.2",
+    "vitest": "^5.0.2"
+  }
+}

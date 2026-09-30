@@ -1,0 +1,141 @@
+  <div id="toolbar" role="toolbar" aria-label="Ticket controls">
+    <select id="rootSelect" class="hidden" title="Git root" aria-label="Git root"></select>
+    <input id="searchBox" type="search" placeholder="search…" title="Search tickets (/)" aria-label="Search tickets" />
+    <span id="statusSeg" class="seg" role="group" aria-label="Status filter">
+      <button data-status="" aria-pressed="false">All</button>
+      <button data-status="open" class="on" aria-pressed="true">Open</button>
+      <button data-status="closed" aria-pressed="false">Closed</button>
+    </span>
+    <span id="viewSeg" class="seg" role="group" aria-label="View mode">
+      <button data-mode="list" class="on" aria-pressed="true">List</button>
+      <button data-mode="board" aria-pressed="false">Board</button>
+    </span>
+    <span class="grow"></span>
+    <button id="btnNew" class="tbtn primary" title="New ticket (n)">+ New</button>
+    <button id="btnFilters" class="tbtn" title="Filters, saved views, and sorting"
+            aria-label="Filters" aria-haspopup="true" aria-expanded="false">
+      Filters<span id="filtersCount" class="badge hidden" aria-hidden="true"></span> ▾</button>
+    <button id="btnRefresh" class="tbtn" title="Refresh (r)" aria-label="Refresh">⟳</button>
+    <button id="btnOverflow" class="tbtn" title="More actions"
+            aria-label="More actions" aria-haspopup="true" aria-expanded="false">⋯</button>
+  </div>
+
+  <div id="filterPanel" class="dropdown hidden" role="menu" aria-label="Filters and sorting">
+    <label class="dl">Assignee
+      <select id="assigneeSel" title="Assignee" aria-label="Filter by assignee"><option value="">Anyone</option></select>
+    </label>
+    <label class="dl">Tag
+      <select id="tagFilter" title="Tag" aria-label="Filter by tag"><option value="">Any tag</option></select>
+    </label>
+    <label class="dl">Milestone
+      <select id="milestoneFilter" title="Milestone" aria-label="Filter by milestone"><option value="">Any milestone</option></select>
+    </label>
+    <label class="dl">Sort by
+      <span class="dl-row">
+        <select id="sortKey" title="Sort by" aria-label="Sort by">
+          <option value="created">Created</option>
+          <option value="state">State</option>
+          <option value="points">Points</option>
+          <option value="priority">Priority</option>
+          <option value="assigned">Assignee</option>
+          <option value="title">Title</option>
+        </select>
+        <button id="sortDir" class="tbtn" title="Sort direction" aria-label="Toggle sort direction" data-dir="desc">↓</button>
+      </span>
+    </label>
+    <div class="dl-sep"></div>
+    <label class="dl">Saved view
+      <select id="savedViewSel" title="Saved view" aria-label="Apply a saved view"><option value="">Saved view…</option></select>
+    </label>
+    <div class="dl-row">
+      <button id="btnSaveView" class="tbtn" title="Save current filters as a view" aria-label="Save current filters as a view">Save view</button>
+      <button id="btnDelView" class="tbtn" title="Delete a saved view" aria-label="Delete a saved view">Delete view</button>
+    </div>
+  </div>
+
+  <div id="overflowMenu" class="dropdown hidden" role="menu" aria-label="More actions">
+    <button id="btnSync" class="dmenu-item">Sync</button>
+    <button id="btnPush" class="dmenu-item">Push</button>
+    <button id="btnImport" class="dmenu-item">Import</button>
+  </div>
+  <div id="banner" role="status" aria-live="polite"></div>
+  <div id="subtreeCrumb" class="hidden" role="status" aria-live="polite" aria-label="Sub-issue filter"></div>
+  <div id="layout">
+    <ul id="list" role="listbox" aria-label="Tickets"></ul>
+    <div id="detail" role="region" aria-label="Ticket detail"></div>
+  </div>
+  <div id="boardModes" class="seg hidden" role="tablist" aria-label="Board layout">
+    <button type="button" data-board-mode="columns" class="on" role="tab" aria-selected="true">Columns</button>
+    <button type="button" data-board-mode="epic" role="tab" aria-selected="false">Group by epic</button>
+  </div>
+  <div id="board" class="hidden" role="group" aria-label="Ticket board"></div>
+
+  <div id="overlay" class="hidden" role="dialog" aria-modal="true" aria-labelledby="ovTitle">
+    <div id="overlayCard">
+      <div class="ov-head"><h2 id="ovTitle">New Ticket</h2></div>
+      <div class="ov-body">
+        <label class="fl">Title<input id="fTitle" type="text" /></label>
+        <label class="fl">Description<textarea id="fDesc" rows="5"></textarea></label>
+        <label class="fl edit-only">State
+          <select id="fState">
+            <option value="new">new</option>
+            <option value="assigned">assigned</option>
+            <option value="in-progress">in-progress</option>
+            <option value="blocked">blocked</option>
+            <option value="review">review</option>
+            <option value="resolved">resolved</option>
+            <option value="wontfix">wontfix</option>
+            <option value="duplicate">duplicate</option>
+            <option value="invalid">invalid</option>
+          </select>
+        </label>
+        <label class="fl">Assignee<input id="fAssigned" type="text" placeholder="email (blank to clear)" /></label>
+        <div class="fl create-only">
+          <span>Parent</span>
+          <span id="newParentBox" class="rel-items"></span>
+          <input type="hidden" id="new-parent" value="" />
+        </div>
+        <label class="fl edit-only">Points<input id="fPoints" type="text" /></label>
+        <label class="fl edit-only">Priority<input id="fPriority" type="number" min="0" /></label>
+        <label class="fl edit-only">Milestone<input id="fMilestone" type="text" /></label>
+        <label class="fl">Tags<input id="fTags" type="text" placeholder="comma-separated" /></label>
+        <div id="ovError" class="ov-error" role="alert" aria-live="assertive"></div>
+      </div>
+      <div class="ov-foot">
+        <button id="ovCancel" class="tbtn">Cancel</button>
+        <button id="ovSave" class="tbtn primary">Save</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="detailOverlay" class="hidden" role="dialog" aria-modal="true" aria-label="Ticket detail">
+    <div id="detailCard"></div>
+  </div>
+
+  <div id="viewOverlay" class="hidden" role="dialog" aria-modal="true" aria-labelledby="vovTitle">
+    <div id="viewCard">
+      <div class="ov-head"><h2 id="vovTitle">Save current filters as a view</h2></div>
+      <div class="ov-body">
+        <label class="fl">View name<input id="fViewName" type="text" placeholder="e.g. my-open-bugs" /></label>
+        <div id="vovError" class="ov-error" role="alert" aria-live="assertive"></div>
+      </div>
+      <div class="ov-foot">
+        <button id="vovCancel" class="tbtn">Cancel</button>
+        <button id="vovSave" class="tbtn primary">Save</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="delViewOverlay" class="hidden" role="dialog" aria-modal="true" aria-labelledby="dvovTitle">
+    <div id="delViewCard">
+      <div class="ov-head"><h2 id="dvovTitle">Delete a saved view</h2></div>
+      <div class="ov-body">
+        <label class="fl">View<select id="fDelView"></select></label>
+        <div id="dvovError" class="ov-error" role="alert" aria-live="assertive"></div>
+      </div>
+      <div class="ov-foot">
+        <button id="dvovCancel" class="tbtn">Cancel</button>
+        <button id="dvovDelete" class="tbtn danger">Delete</button>
+      </div>
+    </div>
+  </div>
