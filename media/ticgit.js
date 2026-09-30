@@ -161,14 +161,19 @@
   // — no parent, or the parent isn't in the currently filtered `rows` — render
   // at depth 0 so a filter never hides a ticket outright.
   function treeOrder(rows, byId) {
-    var inView = {}; rows.forEach(function (t) { inView[t.id] = true; });
+    // `rows` arrives already sorted by applyView. Capture each id's position so
+    // children can be ordered by the SAME active sort as the roots — the tree
+    // grouping then holds under any sort, not just the default created desc.
+    var inView = {}, pos = {};
+    rows.forEach(function (t, i) { inView[t.id] = true; pos[t.id] = i; });
     var out = [];
     var visited = {};
     function pushNode(t, depth) {
       if (!t || visited[t.id]) return;
       visited[t.id] = true;
       var kids = (t.children || []).map(function (id) { return byId[id]; })
-        .filter(function (c) { return c && inView[c.id]; });
+        .filter(function (c) { return c && inView[c.id]; })
+        .sort(function (a, b) { return pos[a.id] - pos[b.id]; });
       var collapsed = !!(state.collapsed && state.collapsed[t.id]);
       out.push({ t: t, depth: depth, hasKids: kids.length > 0, collapsed: collapsed });
       if (!collapsed) kids.forEach(function (c) { pushNode(c, depth + 1); });
@@ -176,14 +181,6 @@
     rows.forEach(function (t) { if (!t.parent || !inView[t.parent]) pushNode(t, 0); });
     return out;
   }
-
-  // True when the active sort deviates from the default (created desc) — an
-  // arbitrary order can't be hoisted into parent/child groups, so the list
-  // degrades to flat rows (still carrying relationship badges). Filters
-  // (status/tag/assignee/milestone/search) don't force flat mode: treeOrder's
-  // inView/orphan handling already copes with a parent or child being
-  // filtered out.
-  function hierarchyBroken() { return view.sortKey !== 'created' || view.sortDir !== 'desc'; }
 
   function applyView(tickets, v) {
     var q = (v.search || '').toLowerCase();
@@ -473,6 +470,21 @@
     }
     return out;
   }
+  // All ids on t's parent chain (t.parent, its parent, …). The child pickers
+  // ("Add sub-issue" / "＋ sub-issue") make the PICKED ticket a child of t; if
+  // the picked ticket is an ancestor of t that forms a parent/child cycle. The
+  // `ti` backend does not guard against this, so we exclude ancestors here. The
+  // `seen` guard keeps a pre-existing cycle from spinning this walk forever.
+  function ancestorIds(t) {
+    var byId = indexById(state.tickets);
+    var seen = {}, out = [], cur = t.parent;
+    while (cur && !seen[cur]) {
+      seen[cur] = true; out.push(cur);
+      var node = byId[cur];
+      cur = node ? node.parent : null;
+    }
+    return out;
+  }
   // Reusable filterable ticket picker, portaled to <body> via the same
   // placePop/closePop/togglePop mechanism as the assign/points/move
   // popovers, so it gets identical positioning, focus-trapping and
@@ -608,15 +620,18 @@
     if (togglePop(anchor)) return;
     closePop();
     var descIds = descendantIds(t);
+    var ancIds = ancestorIds(t);
     var actions = [
       ['Add sub-issue', function () {
-        ticketPicker(anchor, [t.id].concat(descIds), function (pickedChildId) {
+        // Picked becomes t's child: exclude t's ancestors (picking one would
+        // cycle) plus descendants (already nested — a no-op reparent).
+        ticketPicker(anchor, [t.id].concat(descIds).concat(ancIds), function (pickedChildId) {
           post({ command: 'setParent', id: pickedChildId, value: t.id });
         });
       }],
       ['Set parent…', function () {
-        // Excluding t's own descendants too: picking one as t's new parent
-        // would create a cycle.
+        // t is reparented onto the picked ticket: exclude t's descendants
+        // (picking one as t's new parent would create a cycle).
         ticketPicker(anchor, [t.id].concat(descIds), function (pickedParentId) {
           post({ command: 'setParent', id: t.id, value: pickedParentId });
         });
@@ -860,6 +875,17 @@
     // Single root (the common case) needs no switcher — keep the row clean.
     sel.classList.toggle('hidden', roots.length <= 1);
   }
+  // One-click "assigned to me" toggle. It's a shortcut into the same @me
+  // assignee filter the dropdown exposes, so it only means anything when we know
+  // who "me" is (git config user.email probed); otherwise it stays hidden.
+  function renderMineToggle() {
+    var b = el('btnMine'); if (!b) return;
+    if (!state.currentUser) { b.classList.add('hidden'); return; }
+    b.classList.remove('hidden');
+    var on = view.assignee === '@me';
+    b.classList.toggle('on', on);
+    b.setAttribute('aria-pressed', on ? 'true' : 'false');
+  }
   // Count of active narrowing filters that live inside the Filters popover, so
   // a collapsed filter is never silently forgotten. Status/search are visible
   // on the primary row; sort orders rather than filters — all excluded.
@@ -983,7 +1009,7 @@
       ul.appendChild(empty); return;
     }
     var byId = indexById(state.tickets);
-    var flat = state.listMode === 'flat' || hierarchyBroken();
+    var flat = state.listMode === 'flat';
     var nodes = flat
       ? rows.map(function (t) { return { t: t, depth: 0, hasKids: false, collapsed: false }; })
       : treeOrder(rows, byId);
@@ -1015,11 +1041,16 @@
         '<span class="main"><div class="title">' + esc(t.title) + relBadges(t, byId) + '</div>' +
           '<div class="sub"><span class="id">#' + esc(idShort) + '</span>' + chip(t.state) +
             (t.milestone ? '<span>· ' + esc(t.milestone) + '</span>' : '') + '</div></span>' +
-        '<span class="right" aria-hidden="true">' +
-          (t.priority ? '<span class="pri" title="Priority">P' + esc(t.priority) + '</span>' : '') +
-          (t.assigned ? '<span class="who">' + esc(initials(t.assigned)) + '</span>'
-                      : '<span class="who none">·</span>') +
-          '<span class="pts">' + (t.points ? esc(t.points) : '–') + '</span>' +
+        // The right column: decorative metrics are aria-hidden because the row's
+        // aria-label already announces priority/assignee/points; the kebab is a
+        // real interactive control, so it stays exposed with its own label
+        // (was previously buried under aria-hidden on the wrapper). Mirrors the
+        // board card, where only the decorative spans carry aria-hidden.
+        '<span class="right">' +
+          (t.priority ? '<span class="pri" aria-hidden="true" title="Priority">P' + esc(t.priority) + '</span>' : '') +
+          (t.assigned ? '<span class="who" aria-hidden="true">' + esc(initials(t.assigned)) + '</span>'
+                      : '<span class="who none" aria-hidden="true">·</span>') +
+          '<span class="pts" aria-hidden="true">' + (t.points ? esc(t.points) : '–') + '</span>' +
           (statusOf(t) === 'open' ? '<button type="button" class="kebab rowclose" data-act="close" aria-label="Close ticket" title="Close ticket">✓</button>' : '') +
           '<button type="button" class="kebab" data-act="kebab" aria-label="Relationship actions">⋮</button></span>';
       // renderList() rebuilds every row, so after selecting we re-focus the
@@ -1206,7 +1237,8 @@
     var addParentBtn = d.querySelector('[data-addparent]');
     if (addParentBtn) addParentBtn.onclick = function (e) {
       e.stopPropagation();
-      var exclude = [t.id].concat(descendantIds(t));
+      // Picked becomes t's child: exclude ancestors (cycle) + descendants (no-op).
+      var exclude = [t.id].concat(descendantIds(t)).concat(ancestorIds(t));
       ticketPicker(addParentBtn, exclude, function (pickedId) {
         post({ command: 'setParent', id: pickedId, value: t.id });
       });
@@ -1388,13 +1420,27 @@
   }
 
   function render() {
+    // A background state push (setState -> render) rebuilds the list/board/drawer,
+    // replacing the chip an open popover is anchored to and leaving it floating
+    // detached. Close any open popover up front — same precedent as cancelDrag()
+    // in renderBoard(). No-op when nothing is open; item clicks already closePop().
+    closePop();
     if (renderGate()) return;
-    renderBanner(); renderRoots(); renderStatusSeg(); renderViewSeg(); renderToolbarHints(); renderFacets(); renderFilterBadge(); renderSubtreeCrumb();
+    renderBanner(); renderRoots(); renderStatusSeg(); renderViewSeg(); renderToolbarHints(); renderFacets(); renderFilterBadge(); renderMineToggle(); renderSubtreeCrumb();
     var boardMode = view.mode === 'board';
     el('layout').classList.toggle('hidden', boardMode);
     el('board').classList.toggle('hidden', !boardMode);
     el('boardModes').classList.toggle('hidden', !boardMode);
     if (boardMode) { renderBoard(); }
+    else { renderList(); renderDetail(el('detail')); }
+  }
+
+  // Re-render just the active content pane (board or list) after a filter/sort
+  // change, dispatching on view.mode so the board stays in sync too. Unlike
+  // render() this does NOT closePop(), so an open Filters dropdown (which hosts
+  // the sort + filter controls) stays open while you adjust it.
+  function renderActive() {
+    if (view.mode === 'board') renderBoard();
     else { renderList(); renderDetail(el('detail')); }
   }
 
@@ -1531,29 +1577,36 @@
     el('searchBox').oninput = function (e) {
       var val = e.target.value;
       if (searchTimer) clearTimeout(searchTimer);
-      searchTimer = setTimeout(function () { view.search = val; renderList(); }, 120);
+      searchTimer = setTimeout(function () { view.search = val; renderActive(); }, 120);
     };
-    el('assigneeSel').onchange = function (e) { view.assignee = e.target.value; renderFilterBadge(); renderList(); };
-    el('tagFilter').onchange = function (e) { view.tag = e.target.value; renderFilterBadge(); renderList(); };
-    el('milestoneFilter').onchange = function (e) { view.milestone = e.target.value; renderFilterBadge(); renderList(); };
+    el('assigneeSel').onchange = function (e) { view.assignee = e.target.value; renderFilterBadge(); renderActive(); };
+    el('tagFilter').onchange = function (e) { view.tag = e.target.value; renderFilterBadge(); renderActive(); };
+    el('milestoneFilter').onchange = function (e) { view.milestone = e.target.value; renderFilterBadge(); renderActive(); };
     el('savedViewSel').onchange = function (e) {
       var idx = e.target.value;
       e.target.value = ''; // reset immediately — it applies an action, holds no state
       if (idx !== '') applySavedView((state.savedViews || [])[parseInt(idx, 10)]);
     };
-    el('sortKey').onchange = function (e) { view.sortKey = e.target.value; renderList(); };
+    el('sortKey').onchange = function (e) { view.sortKey = e.target.value; renderActive(); };
     el('sortDir').onclick = function () {
       view.sortDir = view.sortDir === 'asc' ? 'desc' : 'asc';
       el('sortDir').setAttribute('data-dir', view.sortDir);
       el('sortDir').textContent = view.sortDir === 'asc' ? '↑' : '↓';
-      renderList();
+      renderActive();
     };
     Array.prototype.forEach.call(el('statusSeg').querySelectorAll('button'), function (b) {
       b.onclick = function () {
         view.status = b.getAttribute('data-status') || '';
-        renderStatusSeg(); renderList();
+        renderStatusSeg(); renderActive();
       };
     });
+    var mineBtn = el('btnMine');
+    if (mineBtn) mineBtn.onclick = function () {
+      // toggle the @me filter; full render() re-syncs the toggle, the assignee
+      // select, and the filter badge so all three stay in step
+      view.assignee = view.assignee === '@me' ? '' : '@me';
+      render();
+    };
     Array.prototype.forEach.call(el('viewSeg').querySelectorAll('button'), function (b) {
       b.onclick = function () {
         view.mode = b.getAttribute('data-mode') || 'list';

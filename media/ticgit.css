@@ -44,6 +44,8 @@ body { margin:0; background:var(--ground); color:var(--fg); font-family:var(--ui
 .tbtn.danger { background:var(--s-block); color:#fff; border-color:var(--s-block); }
 .tbtn.danger:hover { filter:brightness(1.05); color:#fff; }
 .tbtn:disabled { opacity:.45; cursor:default; }
+.tbtn.on { background:var(--accent); color:#fff; border-color:var(--accent); }
+.tbtn.on:hover { color:#fff; }
 .seg { display:inline-flex; border:1px solid var(--border-strong); border-radius:5px; overflow:hidden; }
 .seg button { font:inherit; font-size:11px; border:0; background:transparent; color:var(--muted);
   padding:2px 9px; cursor:pointer; }
