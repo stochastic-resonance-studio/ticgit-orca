@@ -137,7 +137,8 @@ describe("batched edit through the webview bridge", () => {
       ["points", "3", "--ticket", ID],
       ["priority", "2", "--ticket", ID],
       ["milestone", "m1", "--ticket", ID],
-      ["tag", "--ticket", ID, "bug", "ui", "--remove", "old"],
+      ["tag", "--ticket", ID, "bug", "ui"],
+      ["tag", "--ticket", ID, "--remove", "old"],
     ]);
     expect(writes(h).every((i) => i.cwd === "/work/repo")).toBe(true);
     expect(files[0]!.content).toBe("T\n\nD");

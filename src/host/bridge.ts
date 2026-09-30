@@ -226,7 +226,7 @@ const csv = (v: unknown): string[] =>
 /**
  * Builds one write applying every present field change to a Ticket in a fixed
  * order: title and description (one `edit`), state, assigned, points, priority,
- * milestone, then tag adds and removes (one `tag`). An absent key makes no CLI
+ * milestone, then tag adds and removes (one `tag` each, since `ti` refuses both in one call). An absent key makes no CLI
  * call. Blank `assigned` and `priority` clear the field; a blank state, points
  * or milestone is treated as absent, since `ti` would only reject it. The
  * first failing call stops the batch. Returns null when there is nothing to

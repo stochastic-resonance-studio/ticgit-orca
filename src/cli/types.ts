@@ -32,6 +32,8 @@ export interface Ticket {
 }
 
 const str = (v: unknown): string => (typeof v === "string" ? v : "");
+/** `ti` reports points as a JSON number (integers only); older fixtures carry a string. */
+const pointsText = (v: unknown): string => (typeof v === "number" ? String(v) : str(v));
 const strList = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : []);
 
 function parseStatus(v: unknown): TicketStatus {
@@ -50,7 +52,7 @@ function parseTicket(raw: any): Ticket {
     state: str(raw?.state),
     status: parseStatus(raw?.status),
     assigned: str(raw?.assigned),
-    points: str(raw?.points),
+    points: pointsText(raw?.points),
     priority: typeof raw?.priority === "number" ? raw.priority : null,
     milestone: str(raw?.milestone),
     parent: str(raw?.parent),

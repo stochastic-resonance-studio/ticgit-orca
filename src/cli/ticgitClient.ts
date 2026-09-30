@@ -116,9 +116,13 @@ export class TicgitClient {
     await this.exec(["depends", dep, "--remove", "--ticket", id]);
   }
 
-  /** One `ti tag` call adding and/or removing tags. */
+  /**
+   * Adds and/or removes tags. `ti tag` refuses tags to add and `--remove` in one call, so a change
+   * doing both runs two: adds first, then the removal (comma-separated, as `--remove` takes one value).
+   */
   async tag(id: string, add: string[], remove: string[]): Promise<void> {
-    await this.exec(["tag", "--ticket", id, ...add, ...(remove.length ? ["--remove", ...remove] : [])]);
+    if (add.length) await this.exec(["tag", "--ticket", id, ...add]);
+    if (remove.length) await this.exec(["tag", "--ticket", id, "--remove", remove.join(",")]);
   }
 
   /**

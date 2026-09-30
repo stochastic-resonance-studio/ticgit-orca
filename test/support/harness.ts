@@ -2,6 +2,7 @@ import { createTicgitHost } from "../../src/host/ticgitHost";
 import type { HostEnv, NotificationAction, NotificationLevel } from "../../src/host/hostEnv";
 import type { HostCommand } from "../../src/host/commands";
 import type { WebviewPort } from "../../src/host/webviewPort";
+import type { CommandRunner } from "../../src/cli/commandRunner";
 import { FakeCommandRunner, type ScriptReply, type Invocation } from "./fakeCommandRunner";
 
 export interface HarnessOptions {
@@ -40,7 +41,18 @@ export const DEFAULT_TI = `${DEFAULT_BIN_DIR}/ti`;
  * messages in and assert what is posted back and which `ti` argv was run.
  */
 export function createHarness(opts: HarnessOptions) {
-  const runner = new FakeCommandRunner(opts.script);
+  return assemble(opts, new FakeCommandRunner(opts.script));
+}
+
+/**
+ * The same harness over a real CommandRunner (the integration test against a real `ti`):
+ * only the fake `vscode` surface is fake, so the recorded-argv helpers of the fake runner do not exist.
+ */
+export function createRealRunnerHarness(opts: Omit<HarnessOptions, "script">, runner: CommandRunner) {
+  return assemble({ ...opts, script: () => { throw new Error("a real runner is not scripted"); } }, runner);
+}
+
+function assemble<R extends CommandRunner>(opts: HarnessOptions, runner: R) {
   const git = createFakeGit(opts);
   const openedSettings: string[] = [];
   const notifications: Array<{ level: NotificationLevel; message: string; actions: NotificationAction[] }> = [];
