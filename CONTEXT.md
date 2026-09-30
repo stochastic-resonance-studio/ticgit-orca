@@ -19,3 +19,11 @@ _Avoid_: State (a different concept), category
 **Root**:
 A git repository the extension operates on, as reported by VS Code's built-in Git extension. A workspace can have several.
 _Avoid_: Repo root, workspace folder, project
+
+**Current Ticket**:
+The one Ticket `ti` has checked out for the user to work on. Checkout, Next and Close change it.
+_Avoid_: Active ticket, selected ticket (the UI's selection is a different thing)
+
+**Close**:
+The action that sets a Ticket's State to `resolved`, and so its Status to `closed`, records who closed it, and clears the Current Ticket.
+_Avoid_: Resolve (that is the State value), Done
