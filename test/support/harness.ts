@@ -20,6 +20,8 @@ export interface HarnessOptions {
   home?: string;
   /** Files that exist and are executable (default: `[DEFAULT_TI]`); tests may mutate it. */
   executables?: string[];
+  /** What the user answers to a modal confirmation: true = accepts (default false = cancels). */
+  confirmAnswer?: boolean;
   script: (inv: Invocation) => Reply;
 }
 
@@ -37,6 +39,7 @@ export function createHarness(opts: HarnessOptions) {
   const git = createFakeGit(opts);
   const openedSettings: string[] = [];
   const notifications: Array<{ level: NotificationLevel; message: string; actions: NotificationAction[] }> = [];
+  const confirmations: Array<{ message: string; button: string }> = [];
   const output: string[] = [];
   let outputShown = 0;
   const trust = createFakeTrust(opts.trusted ?? true);
@@ -49,6 +52,10 @@ export function createHarness(opts: HarnessOptions) {
     manageTrust: () => void trustManagerOpened++,
     notifications: {
       show: (n) => void notifications.push(n),
+      confirm: (message, button) => {
+        confirmations.push({ message, button });
+        return Promise.resolve(opts.confirmAnswer ?? false);
+      },
       log: (text) => void output.push(text),
       showOutput: () => void outputShown++,
     },
@@ -82,6 +89,8 @@ export function createHarness(opts: HarnessOptions) {
     openedSettings,
     /** Native notifications raised, in order, with the labels of their buttons. */
     notifications: () => notifications.map((n) => ({ level: n.level, message: n.message, buttons: n.actions.map((a) => a.label) })),
+    /** Modal confirmations asked of the user, in order, with the label of the accepting button. */
+    confirmations: () => confirmations,
     /** Click a button on the `index`th notification, as the user would. */
     clickButton(index: number, label: string) {
       const action = notifications[index]?.actions.find((a) => a.label === label);

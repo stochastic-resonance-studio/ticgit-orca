@@ -62,7 +62,14 @@ export function attachBridge(
       // Single-field writes: each needs a ticket id; the value-carrying ones
       // also need a non-blank value (assign's blank value clears the assignee).
       case "setState":
-        if (id && value.trim()) onWork(service.mutate(undefined, (c) => c.setState(id, value.trim())));
+        if (id && value.trim()) {
+          const move = () => service.mutate(undefined, (c) => c.setState(id, value.trim()));
+          // A blocked card dropped under the WARN policy (ticket `803ade`) carries its warning: the
+          // page can't ask itself, as webviews ignore window.confirm.
+          const warning = text(fields?.confirm).trim();
+          if (!warning) onWork(move());
+          else onWork(service.confirm(warning, "Move anyway").then((yes) => (yes ? move() : undefined)));
+        }
         break;
       case "assign":
         if (id) onWork(service.mutate(undefined, (c) => c.assign(id, value.trim() || null)));

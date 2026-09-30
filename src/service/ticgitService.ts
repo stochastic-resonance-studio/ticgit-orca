@@ -90,6 +90,11 @@ export class TicgitService {
     return this.inflight;
   }
 
+  /** Asks the user a native modal question before a write; true only when they accept. */
+  confirm(message: string, acceptLabel: string): Promise<boolean> {
+    return this.deps.notifications.confirm(message, acceptLabel);
+  }
+
   private reportFailure(e: unknown): void {
     if (isSpawnMissing(e)) return this.report("warning", missingBinary, [this.settingsAction()]);
     const outputAction: NotificationAction = { label: "Open Output", run: () => this.deps.notifications.showOutput() };

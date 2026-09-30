@@ -542,6 +542,7 @@
     var t = byId[id];
     if (!t) return;
     if (col.states.indexOf(t.state) >= 0) return; // already in that column's state group — no-op
+    var warning = '';
     if (blockedState(t, byId) === 'blocked') {
       var policy = cfg.blockedDragPolicy;
       if (policy === 'BLOCK') {
@@ -551,12 +552,14 @@
       if (policy === 'WARN') {
         var openBlocker = (t.dependsOn || []).map(function (bid) { return byId[bid]; })
           .filter(function (b) { return b && !meta(b.state).x; })[0];
-        var msg = 'This ticket is blocked' + (openBlocker ? ' by "' + openBlocker.title + '"' : '') + ' — move anyway?';
-        if (!window.confirm(msg)) return;
+        // VS Code webviews ignore window.confirm (no allow-modals), so the
+        // question rides on the message and the host asks natively.
+        warning = 'This ticket is blocked' + (openBlocker ? ' by "' + openBlocker.title + '"' : '') + ' \u2014 move anyway?';
       }
       // policy === 'ALLOW' (or unrecognized) falls through silently.
     }
-    post({ command: 'setState', id: id, value: col.drop });
+    post(warning ? { command: 'setState', id: id, value: col.drop, confirm: warning }
+                 : { command: 'setState', id: id, value: col.drop });
   }
   function openMovePopover(card, anchor) {
     if (togglePop(anchor)) return;

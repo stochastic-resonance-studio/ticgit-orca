@@ -49,6 +49,8 @@ function createNotifications(context: vscode.ExtensionContext): Notifications {
         actions.find((a) => a.label === picked)?.run(),
       );
     },
+    confirm: async (message, acceptLabel) =>
+      (await vscode.window.showWarningMessage(message, { modal: true }, acceptLabel)) === acceptLabel,
     log: (text) => channel.append(text),
     showOutput: () => channel.show(true),
   };
