@@ -2,7 +2,7 @@ import type { CommandRunner } from "../cli/commandRunner";
 import { TicgitClient } from "../cli/ticgitClient";
 import { TicgitException } from "../cli/ticgitException";
 import type { Ticket } from "../cli/types";
-import { messageText, successText, writeErrorText, type Message } from "./messages";
+import { messageText, successText, syncErrorText, writeErrorText, type Message } from "./messages";
 import type { NotificationAction, NotificationLevel, Notifications } from "./notifications";
 import { initialState, reduce, type Action, type TicgitState } from "./state";
 
@@ -29,6 +29,13 @@ export class TicgitService {
   private selected: string | null = null;
   /** `git config user.email` per Root, probed once (it rarely changes mid-session). */
   private readonly userEmails = new Map<string, string>();
+  /**
+   * Roots known to have a meta remote. Only a positive answer is kept: while there is none the probe
+   * repeats on every load, so a `ti init` run in a terminal enables Sync at the next refresh.
+   */
+  private readonly metaRemoteRoots = new Set<string>();
+  /** Whether `gh` runs; probed once per session (not Root-specific, and it rarely changes). */
+  private ghAvailable: boolean | undefined;
 
   constructor(private readonly deps: ServiceDeps) {}
 
@@ -79,7 +86,7 @@ export class TicgitService {
       try {
         await op(new TicgitClient(this.deps.runner, () => binary, root));
       } catch (e) {
-        this.reportFailure(e);
+        this.reportFailure(e, label);
         await this.load();
         return;
       }
@@ -95,13 +102,13 @@ export class TicgitService {
     return this.deps.notifications.confirm(message, acceptLabel);
   }
 
-  private reportFailure(e: unknown): void {
+  private reportFailure(e: unknown, label: string | undefined): void {
     if (isSpawnMissing(e)) return this.report("warning", missingBinary, [this.settingsAction()]);
     const outputAction: NotificationAction = { label: "Open Output", run: () => this.deps.notifications.showOutput() };
     if (e instanceof TicgitException) {
       const { args, result } = e;
       this.deps.notifications.log(`ti ${args.join(" ")} failed (exit ${result.exitCode})\n${result.stderr || result.stdout}\n`);
-      const friendly = writeErrorText(e.message);
+      const friendly = syncErrorText(label, e.message) ?? writeErrorText(e.message);
       if (friendly) return this.report("warning", friendly, [outputAction]);
       return this.report("error", { title: "Command didn't complete", body: e.message }, [outputAction]);
     }
@@ -177,10 +184,19 @@ export class TicgitService {
         currentUser = await client.userEmail();
         this.userEmails.set(root, currentUser);
       }
-      this.dispatch({ type: "loaded", tickets, savedViews, currentUser });
+      const metaRemoteConfigured = await this.probeMetaRemote(client, root);
+      this.ghAvailable ??= await client.ghAvailable();
+      this.dispatch({ type: "loaded", tickets, savedViews, currentUser, metaRemoteConfigured, ghAvailable: this.ghAvailable });
     } catch (e) {
       this.dispatch({ type: "failed", error: errorText(e), binaryMissing: isSpawnMissing(e) });
     }
+  }
+
+  private async probeMetaRemote(client: TicgitClient, root: string): Promise<boolean> {
+    if (this.metaRemoteRoots.has(root)) return true;
+    const configured = await client.metaRemoteConfigured();
+    if (configured) this.metaRemoteRoots.add(root);
+    return configured;
   }
 
   private dispatch(action: Action): void {

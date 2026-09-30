@@ -155,6 +155,16 @@ export function attachBridge(
       case "deleteView":
         if (value.trim()) onWork(service.mutate("deleteView", (c) => c.deleteView(value.trim())));
         break;
+      // Ticket metadata exchange (ticket `d872f6`); labelled so failures and successes get friendly text.
+      case "sync":
+        onWork(service.mutate("sync", (c) => c.sync()));
+        break;
+      case "push":
+        onWork(service.mutate("push", (c) => c.push()));
+        break;
+      case "importGh":
+        onWork(service.mutate("importGh", (c) => c.importGh()));
+        break;
       case "closeDetail":
         drawer = null;
         seq++; // drop any fetch still in flight

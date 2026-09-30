@@ -8,7 +8,7 @@ const listJson = readFileSync(new URL("./fixtures/list.json", import.meta.url), 
 
 type Harness = ReturnType<typeof createHarness>;
 const tiArgs = (h: Harness) => h.runner.all.filter((i) => i.exe === DEFAULT_TI).map((i) => i.args);
-const gitCalls = (h: Harness) => h.runner.all.filter((i) => i.exe === "git" && i.args[0] === "config");
+const gitCalls = (h: Harness) => h.runner.all.filter((i) => i.exe === "git" && i.args[1] === "user.email");
 
 /** ti answering `list` from the fixture and `views` from `views`; git config from `email`. */
 function script(opts: { views?: Reply; email?: Reply | ((inv: Invocation) => Reply) } = {}) {

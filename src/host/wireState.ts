@@ -38,6 +38,8 @@ export function stateMessage(state: TicgitState) {
         search: v.search ?? "",
       })),
       currentUser: state.currentUser,
+      metaRemoteConfigured: state.metaRemoteConfigured,
+      ghAvailable: state.ghAvailable,
       roots: state.roots,
       activeRoot: state.activeRoot ?? "",
       gitDisabled: state.gitDisabled,

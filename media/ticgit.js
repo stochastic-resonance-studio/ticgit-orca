@@ -342,8 +342,10 @@
   }
   function setHint(btn, on, tip) {
     if (!btn) return;
-    if (on) { btn.classList.add('hint'); btn.title = tip; }
-    else { btn.classList.remove('hint'); btn.removeAttribute('title'); }
+    // Disabled, not just dimmed: a missing prerequisite (ticket d872f6) makes the action fail anyway.
+    // A disabled button still shows its title tooltip, which says what to fix.
+    if (on) { btn.classList.add('hint'); btn.disabled = true; btn.title = tip; }
+    else { btn.classList.remove('hint'); btn.disabled = false; btn.removeAttribute('title'); }
   }
   function renderToolbarHints() {
     var noMeta = state.metaRemoteConfigured === false;

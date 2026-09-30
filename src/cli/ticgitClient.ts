@@ -44,6 +44,29 @@ export class TicgitClient {
     }
   }
 
+  /**
+   * Whether a git-meta remote is configured: some `remote.<name>.meta` git config
+   * entry is `true` (what `ti init` sets, and what `ti` itself checks). Never
+   * throws; a failed probe is "not configured".
+   */
+  async metaRemoteConfigured(): Promise<boolean> {
+    try {
+      const res = await this.runner.run("git", ["config", "--get-regexp", "remote\\..*\\.meta"], this.root);
+      return res.exitCode === 0 && res.stdout.split("\n").some((line) => /^remote\..+\.meta\s+true$/i.test(line.trim()));
+    } catch {
+      return false;
+    }
+  }
+
+  /** Whether the GitHub `gh` CLI runs (`gh --version` exits 0). Never throws. */
+  async ghAvailable(): Promise<boolean> {
+    try {
+      return (await this.runner.run("gh", ["--version"], this.root)).exitCode === 0;
+    } catch {
+      return false;
+    }
+  }
+
   async show(id: string): Promise<Ticket> {
     const res = await this.exec(["show", id, "--json"]);
     return parseTicketJson(res.stdout);
@@ -117,6 +140,20 @@ export class TicgitClient {
 
   async deleteView(name: string): Promise<void> {
     await this.exec(["views", "delete", "--", name]);
+  }
+
+  /** Pulls then pushes ticket metadata through the meta remote. */
+  async sync(): Promise<void> {
+    await this.exec(["sync"]);
+  }
+
+  async push(): Promise<void> {
+    await this.exec(["push"]);
+  }
+
+  /** Imports the GitHub issues of the Root's repository as Tickets, through `gh`. */
+  async importGh(): Promise<void> {
+    await this.exec(["import", "gh"]);
   }
 
   /** Creates a Ticket; title and description go through a temp file (title, blank line, description). */

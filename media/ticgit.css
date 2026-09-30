@@ -377,7 +377,8 @@ body { margin:0; background:var(--ground); color:var(--fg); font-family:var(--ui
   padding:5px 8px; cursor:pointer;
 }
 .dmenu-item:hover { background:var(--sel); }
-.dmenu-item.hint { opacity:.45; }
+.dmenu-item.hint { opacity:.45; cursor:not-allowed; }
+.dmenu-item.hint:hover { background:none; }
 
 /* Restricted Mode, Git disabled (ADR-0002), ti missing: only the empty state shows. */
 .gated { display:none !important; }
