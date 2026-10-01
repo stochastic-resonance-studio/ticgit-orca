@@ -10,6 +10,7 @@ import type { TicgitState } from "../service/state";
 export function statusText(state: TicgitState): string | null {
   if (state.activeRoot === null) return null;
   if (state.binaryMissing) return "ti not found";
+  if (!state.initialized) return "not initialized";
   if (state.error) return "ti error";
   if (state.loading && state.tickets.length === 0) return "loading…";
   return `${countOpen(state.tickets)} open`;

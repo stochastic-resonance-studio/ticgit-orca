@@ -42,6 +42,11 @@ export class TicgitClient {
     return parseTicketList(res.stdout);
   }
 
+  /** Initialize TicGit metadata on the repo (idempotent, ticket `692da4`). */
+  async init(): Promise<void> {
+    await this.exec(["init"]);
+  }
+
   /**
    * Pick the best next open ticket to work on and check it out (`ti next`),
    * returning the picked ticket, or null when none is eligible (`{"next":null}`).

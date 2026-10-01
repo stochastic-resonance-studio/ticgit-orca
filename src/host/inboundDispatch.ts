@@ -103,6 +103,17 @@ export function dispatchInbound(msg: InboundMessage, ctx: DispatchContext): void
     case "deleteView":
       onWork(service.mutate("deleteView", (c) => c.deleteView(msg.name)));
       break;
+    // In-panel Initialize TicGit (ticket `692da4`).
+    case "init":
+      onWork(
+        env.notifications
+          .confirm(
+            "Initialize TicGit in this repository? This runs `ti init`, which creates the ticket metadata store. It does not change your working tree.",
+            "Initialize",
+          )
+          .then((yes) => (yes ? service.mutate("init", (c) => c.init()) : undefined)),
+      );
+      break;
     // Ticket metadata exchange (ticket `d872f6`); labelled so failures and successes get friendly text.
     case "sync":
     case "push":

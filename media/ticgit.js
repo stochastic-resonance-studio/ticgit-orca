@@ -62,7 +62,7 @@
 
   var state = {
     tickets: [], roots: [], activeRoot: '', gitDisabled: false, filters: {},
-    binaryMissing: false, error: '', loading: false,
+    binaryMissing: false, initialized: true, error: '', loading: false,
     selectedId: null, detailTicket: null,
     metaRemoteConfigured: true, ghAvailable: true, currentUser: ''
   };
@@ -1427,6 +1427,16 @@
     closePop();
     if (renderGate()) return;
     renderBanner(); renderRoots(); renderStatusSeg(); renderViewSeg(); renderToolbarHints(); renderFacets(); renderFilterBadge(); renderMineToggle(); renderSubtreeCrumb();
+    // When the repo isn't initialized, show the Initialize TicGit empty state (ticket `692da4`).
+    var notInit = !!state.activeRoot && !state.binaryMissing && !state.initialized;
+    el('notReady').classList.toggle('hidden', !notInit);
+    el('toolbar').classList.toggle('not-ready', notInit);
+    if (notInit) {
+      el('layout').classList.add('hidden');
+      el('board').classList.add('hidden');
+      el('boardModes').classList.add('hidden');
+      return;
+    }
     var boardMode = view.mode === 'board';
     el('layout').classList.toggle('hidden', boardMode);
     el('board').classList.toggle('hidden', !boardMode);
@@ -1573,6 +1583,7 @@
     el('btnPush').onclick = function () { closePop(); post({ command: 'push' }); };
     el('btnImport').onclick = function () { closePop(); post({ command: 'importGh' }); };
     el('rootSelect').onchange = function (e) { post({ command: 'setRoot', root: e.target.value }); };
+    el('btnInit').onclick = function () { post({ command: 'init' }); };
 
     el('searchBox').oninput = function (e) {
       var val = e.target.value;

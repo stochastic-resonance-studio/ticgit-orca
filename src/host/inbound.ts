@@ -26,6 +26,7 @@ export type InboundMessage =
   | { command: "editBatch"; id: string; changes: BatchChanges }
   | { command: "saveView"; name: string; filters: ViewFilters }
   | { command: "deleteView"; name: string }
+  | { command: "init" }
   | { command: "sync" }
   | { command: "push" }
   | { command: "importGh" }
@@ -61,6 +62,7 @@ export function parseInbound(raw: unknown): InboundMessage | null {
     case "reloadView":
     case "focus":
     case "closeDetail":
+    case "init":
     case "sync":
     case "push":
     case "importGh":

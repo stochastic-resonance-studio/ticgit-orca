@@ -26,6 +26,8 @@ export interface HarnessOptions {
   settings?: Record<string, unknown>;
   /** What the user answers to a modal confirmation: true = accepts (default false = cancels). */
   confirmAnswer?: boolean;
+  /** Whether the Root holds `ti`'s metadata store (CONTEXT.md: Initialized; default true). */
+  initialized?: boolean | ((root: string) => boolean);
   /** No webview is attached at first (sidebar never opened); `showView()` attaches it. */
   hidden?: boolean;
   script: (inv: Invocation) => ScriptReply;
@@ -99,6 +101,10 @@ function assemble<R extends CommandRunner>(opts: HarnessOptions, runner: R) {
       home: () => opts.home ?? "/home/user",
       isWindows: false,
       isExecutable: async (file) => executables.includes(file),
+    },
+    initialized: (root: string) => {
+      const init = opts.initialized ?? true;
+      return Promise.resolve(typeof init === "function" ? init(root) : init);
     },
   };
   const host = createTicgitHost({ runner, env });

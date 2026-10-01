@@ -21,6 +21,7 @@ export function createTicgitHost(deps: HostDeps) {
     trusted: () => deps.env.trust.trusted(),
     gitEnabled: () => deps.env.git.enabled(),
     roots: () => deps.env.git.roots(),
+    initialized: (root) => deps.env.initialized(root),
     notifications: deps.env.notifications,
     openSetting: (id) => deps.env.openSetting(id),
   });

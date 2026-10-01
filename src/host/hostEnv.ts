@@ -42,6 +42,8 @@ export interface HostEnv {
   /** The status bar item: `show(text)` sets it, `show(null)` hides it. Clicking it toggles the TicGit view. */
   statusBar: { show(text: string | null): void };
   notifications: Notifications;
+  /** Whether the Root holds `ti`'s metadata store (CONTEXT.md: Initialized). */
+  initialized(root: string): Promise<boolean>;
   system: SystemProbe;
   /** Reveal a setting (by id, e.g. `git.enabled`) in the Settings UI. */
   openSetting(id: string): void;

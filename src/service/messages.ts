@@ -26,7 +26,7 @@ export function writeErrorText(rawMessage: string): Message | null {
 }
 
 /** The labelled operations: the writes whose outcome gets friendly text. Unlabelled writes (assign, state, ...) are plain. */
-export type OperationLabel = "close" | "checkout" | "sync" | "push" | "importGh" | "saveView" | "deleteView";
+export type OperationLabel = "close" | "checkout" | "sync" | "push" | "importGh" | "saveView" | "deleteView" | "init";
 
 /** What one labelled operation says: on success, and (optionally) when it fails in an operation-specific way. */
 interface OperationTexts {
@@ -49,6 +49,13 @@ const operations: Record<OperationLabel, OperationTexts> = {
   },
   saveView: { success: { title: "View saved", body: "Saved the current filters as a view." } },
   deleteView: { success: { title: "View deleted", body: "Removed the saved view." } },
+  init: {
+    success: { title: "Repository initialized", body: "This repo is now tracking tickets with TicGit." },
+    failure: {
+      title: "Couldn't initialize TicGit",
+      body: "`ti init` failed. Make sure this folder is a git repository, then retry.",
+    },
+  },
 };
 
 /**

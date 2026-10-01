@@ -16,7 +16,8 @@ export interface TicgitState {
   /** The built-in Git extension is disabled or unavailable (ADR-0002). */
   readonly gitDisabled: boolean;
   readonly binaryMissing: boolean;
-  /** Restricted Mode: the workspace is not trusted, so nothing is loaded. */
+  /** The active Root holds `ti`'s metadata store; false shows the Initialize empty state. */
+  readonly initialized: boolean;
   readonly untrusted: boolean;
   readonly error: string;
   readonly loading: boolean;
@@ -32,6 +33,7 @@ export const initialState: TicgitState = {
   activeRoot: null,
   gitDisabled: false,
   binaryMissing: false,
+  initialized: true,
   untrusted: false,
   error: "",
   loading: false,
@@ -48,6 +50,7 @@ export type Action =
   | ({ type: "loadStarted" } & RootSelection)
   | { type: "restricted" }
   | { type: "loaded"; tickets: readonly Ticket[]; savedViews: readonly SavedView[]; currentUser: string; metaRemoteConfigured: boolean; ghAvailable: boolean }
+  | { type: "uninitialized" }
   | { type: "failed"; error: string; binaryMissing: boolean };
 
 export function reduce(state: TicgitState, action: Action): TicgitState {
@@ -65,14 +68,16 @@ export function reduce(state: TicgitState, action: Action): TicgitState {
     case "restricted":
       return state.untrusted ? state : { ...state, ...clearedRoot, loading: false, error: "", binaryMissing: false, untrusted: true };
     case "loaded":
-      return { ...state, tickets: action.tickets, savedViews: action.savedViews, currentUser: action.currentUser, metaRemoteConfigured: action.metaRemoteConfigured, ghAvailable: action.ghAvailable, loading: false, error: "", binaryMissing: false };
+      return { ...state, tickets: action.tickets, savedViews: action.savedViews, currentUser: action.currentUser, metaRemoteConfigured: action.metaRemoteConfigured, ghAvailable: action.ghAvailable, loading: false, error: "", binaryMissing: false, initialized: true };
+    case "uninitialized":
+      return { ...state, tickets: [], savedViews: [], loading: false, error: "", binaryMissing: false, initialized: false };
     case "failed":
       return { ...state, tickets: [], savedViews: [], loading: false, error: action.error, binaryMissing: action.binaryMissing };
   }
 }
 
 /** What belongs to one Root alone and must not linger when another loads. */
-const clearedRoot = { tickets: [], savedViews: [], currentUser: "", metaRemoteConfigured: true };
+const clearedRoot = { tickets: [], savedViews: [], currentUser: "", metaRemoteConfigured: true, initialized: true };
 
 const rootFields = (a: RootSelection) => ({
   roots: a.roots,

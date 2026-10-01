@@ -16,6 +16,7 @@ export interface ServiceDeps {
   gitEnabled: () => boolean;
   /** The Roots Git currently reports, in order. */
   roots: () => readonly string[];
+  initialized: (root: string) => Promise<boolean>;
   notifications: Notifications;
   /** Reveal a setting (by id) in the Settings UI. */
   openSetting: (id: string) => void;
@@ -205,6 +206,11 @@ export class TicgitService {
     this.dispatch({ type: "loadStarted", roots, activeRoot: root, gitDisabled });
     if (target.kind === "noBinary") {
       this.dispatch({ type: "failed", error: "", binaryMissing: true });
+      return;
+    }
+
+    if (!(await this.deps.initialized(root))) {
+      this.dispatch({ type: "uninitialized" });
       return;
     }
 

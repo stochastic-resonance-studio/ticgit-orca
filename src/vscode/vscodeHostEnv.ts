@@ -3,6 +3,7 @@ import { homedir } from "node:os";
 import { delimiter } from "node:path";
 import * as vscode from "vscode";
 import type { SystemProbe } from "../cli/binaryLocator";
+import { isInitialized } from "../cli/initialized";
 import type { GitRoots, HostEnv, Notifications, WorkspaceTrust } from "../host/hostEnv";
 
 // The slice of the built-in `vscode.git` extension API we consume (its
@@ -32,6 +33,7 @@ export async function createVscodeHostEnv(context: vscode.ExtensionContext): Pro
     notifications: createNotifications(context),
     config: createConfig(context),
     watchGitDir: watchGitDir,
+    initialized: isInitialized,
     system: createSystemProbe(),
   };
 }
