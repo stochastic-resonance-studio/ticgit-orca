@@ -5,9 +5,13 @@ default:
   cache:
     key:
       files:
-        - package-lock.json
+        - pnpm-lock.yaml
     paths:
-      - .npm/
+      - .pnpm-store/
+
+before_script:
+  - corepack enable
+  - pnpm config set store-dir .pnpm-store
 
 stages:
   - test
@@ -16,17 +20,17 @@ stages:
 test:
   stage: test
   script:
-    - npm ci --cache .npm --prefer-offline
-    - npm run typecheck
-    - npm test
+    - pnpm install --frozen-lockfile
+    - pnpm typecheck
+    - pnpm test
 
 vsix:
   stage: package
   needs: [test]
   script:
-    - npm ci --cache .npm --prefer-offline
-    - npm run build
-    - npm run package
+    - pnpm install --frozen-lockfile
+    - pnpm build
+    - pnpm package
   artifacts:
     name: ticgit-ui-vsix
     paths:

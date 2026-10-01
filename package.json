@@ -9,6 +9,7 @@
     "type": "git",
     "url": "https://gitlab.com/Scual/ticgit-vscode.git"
   },
+  "packageManager": "pnpm@12.8.1",
   "engines": {
     "vscode": "^1.90.0"
   },

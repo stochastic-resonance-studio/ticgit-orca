@@ -7,7 +7,7 @@ Vocabulary (Ticket, State, Status, Root) is in [`CONTEXT.md`](CONTEXT.md). Two d
 ## Requirements
 
 - VS Code 1.90 or newer, with the built-in **Git** extension enabled (`git.enabled`). Ticket Roots come from it.
-- Node.js 22 and npm, to build from source.
+- Node.js 22 and [pnpm](https://pnpm.io) (`corepack enable` picks the version pinned in `package.json`), to build from source.
 - The `ti` CLI, version 0.3.x (developed against 0.3.1). Check with `ti --version`.
   - The extension looks for `ti` in the `ticgit.binaryPath` setting, then on `PATH`, then in common install directories such as `~/.cargo/bin`. A VS Code launched from the desktop often lacks `~/.cargo/bin` on `PATH`; the fallback covers that.
 - Optional: `gh` (GitHub CLI), only for **Import from GitHub**.
@@ -15,8 +15,8 @@ Vocabulary (Ticket, State, Status, Root) is in [`CONTEXT.md`](CONTEXT.md). Two d
 ## Get the code and build
 
 ```sh
-npm ci
-npm run build        # bundles src/ into dist/extension.js
+pnpm install --frozen-lockfile
+pnpm build       # bundles src/ into dist/extension.js
 ```
 
 ## Try it: Extension Development Host
@@ -24,20 +24,20 @@ npm run build        # bundles src/ into dist/extension.js
 Fastest way to run and debug.
 
 1. Open this folder in VS Code.
-2. Press **F5** (Run and Debug, configuration **Run Extension**). It runs `npm: build` first, then opens a second VS Code window with the extension loaded.
+2. Press **F5** (Run and Debug, configuration **Run Extension**). It runs `pnpm: build` first, then opens a second VS Code window with the extension loaded.
 3. In that new window, open a folder that is a git repository with TicGit initialized (see [Create a test repository](#create-a-test-repository)).
 4. Click the **TicGit** icon in the Activity Bar.
 
-After changing code, run `npm run build` and reload the development window (**Developer: Reload Window**), or stop and press F5 again. Webview HTML, CSS and JS live in `media/`; use **TicGit: Reload View** to rebuild just the page.
+After changing code, run `pnpm build` and reload the development window (**Developer: Reload Window**), or stop and press F5 again. Webview HTML, CSS and JS live in `media/`; use **TicGit: Reload View** to rebuild just the page.
 
 ## Install a VSIX locally
 
 Use this to try the packaged extension in your normal VS Code.
 
 ```sh
-npm ci
-npm run build
-npm run package      # writes ticgit-ui.vsix
+pnpm install --frozen-lockfile
+pnpm build
+pnpm package     # writes ticgit-ui.vsix
 code --install-extension ticgit-ui.vsix
 ```
 
@@ -98,9 +98,9 @@ Changes apply live, without reloading.
 ## Automated tests
 
 ```sh
-npm run typecheck    # tsc --noEmit
-npm test             # vitest run, whole suite
-npx vitest run test/bridge.writes.test.ts   # one file
+pnpm typecheck   # tsc --noEmit
+pnpm test        # vitest run, whole suite
+pnpm exec vitest run test/bridge.writes.test.ts   # one file
 ```
 
 Tests drive the extension host through its webview bridge with a fake command runner and a thin fake of the `vscode` API, and assert on posted messages, notifications and the exact `ti` arguments.
