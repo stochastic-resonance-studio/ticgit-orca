@@ -72,6 +72,7 @@
   <div id="overflowMenu" class="dropdown hidden" role="menu" aria-label="More actions">
     <button id="btnStats" class="dmenu-item">Stats</button>
     <button id="btnWriteups" class="dmenu-item">Writeups…</button>
+    <button id="btnReviews" class="dmenu-item">Reviews…</button>
     <button id="btnUsers" class="dmenu-item">Users…</button>
     <button id="btnSync" class="dmenu-item">Sync</button>
     <button id="btnPush" class="dmenu-item">Push</button>
@@ -235,5 +236,26 @@
         <pre id="wuShowOut" class="cli-out"></pre>
       </div>
       <div class="ov-foot"><button id="wuCloseBtn" type="button" class="tbtn">Close</button></div>
+    </div>
+  </div>
+
+  <div id="reviewOverlay" class="hidden" role="dialog" aria-modal="true" aria-labelledby="rvTitle">
+    <div id="reviewCard">
+      <div class="ov-head"><h2 id="rvTitle">Code reviews</h2></div>
+      <div class="ov-body">
+        <p class="lbl">Reviews <label class="inline-chk"><input type="checkbox" id="rvAll" /> include closed/merged</label></p>
+        <div id="rvList" class="cli-out"></div>
+        <p class="lbl">New review (current branch)</p>
+        <div class="row-inline"><input id="rvNewTicket" type="text" placeholder="ticket id (optional)" /><input id="rvNewReviewers" type="text" placeholder="reviewers (comma)" /><button id="rvNew" type="button" class="tbtn primary">Create</button></div>
+        <p class="lbl">Act on a review (branch — blank = current)</p>
+        <div class="row-inline"><input id="rvId" type="text" placeholder="branch" />
+          <button id="rvShow" type="button" class="tbtn">Show</button>
+          <button id="rvUpdate" type="button" class="tbtn">Update</button>
+          <button id="rvApprove" type="button" class="tbtn">Approve</button></div>
+        <div class="row-inline"><input id="rvReviewer" type="text" placeholder="reviewer email" /><button id="rvAddReviewer" type="button" class="tbtn">Add reviewer</button></div>
+        <div class="row-inline"><textarea id="rvBody" rows="2" placeholder="comment / change-request body"></textarea><button id="rvCommentBtn" type="button" class="tbtn">Comment</button><button id="rvReqChanges" type="button" class="tbtn">Request changes</button></div>
+        <pre id="rvShowOut" class="cli-out"></pre>
+      </div>
+      <div class="ov-foot"><button id="rvCloseBtn" type="button" class="tbtn">Close</button></div>
     </div>
   </div>

@@ -1640,6 +1640,39 @@
     restoreFocusTo = null;
   }
 
+  // --- code reviews (ti review — JSON list/show; ticket `7d6ec6`) ---
+  var reviewTrap = null;
+  function showReviews() {
+    restoreFocusTo = document.activeElement;
+    el('rvList').textContent = 'Loading…'; el('rvShowOut').textContent = '';
+    el('rvNewTicket').value = ''; el('rvNewReviewers').value = '';
+    el('rvId').value = ''; el('rvReviewer').value = ''; el('rvBody').value = '';
+    var ov = el('reviewOverlay'); ov.classList.remove('hidden');
+    reviewTrap = trapFocus(ov); el('rvId').focus();
+    post({ command: 'reviewList', all: el('rvAll').checked ? 'true' : 'false' });
+  }
+  function hideReviews() {
+    var ov = el('reviewOverlay'); ov.classList.add('hidden');
+    if (reviewTrap) { ov.removeEventListener('keydown', reviewTrap); reviewTrap = null; }
+    if (restoreFocusTo && restoreFocusTo.focus) restoreFocusTo.focus();
+    restoreFocusTo = null;
+  }
+  function renderReviewList(text) {
+    var box = el('rvList');
+    var arr; try { arr = JSON.parse(text); } catch (e) { box.textContent = text; return; }
+    if (!Array.isArray(arr) || !arr.length) { box.innerHTML = '<span class="empty">No reviews</span>'; return; }
+    box.innerHTML = arr.map(function (r) {
+      var br = r.branch_id || r.branch || r.id || r.title || '(review)';
+      var st = r.status || r.state || '';
+      var ti = r.title && r.title !== br ? ' — ' + r.title : '';
+      return '<div class="rv-row"><span class="rv-br">' + esc(String(br)) + '</span>' +
+        (st ? ' <span class="rv-st">[' + esc(String(st)) + ']</span>' : '') + esc(ti) + '</div>';
+    }).join('');
+  }
+  function prettyOrRaw(text) {
+    try { return JSON.stringify(JSON.parse(text), null, 2); } catch (e) { return text; }
+  }
+
   // Nothing to show: the whole UI gives way to one empty state. Restricted Mode
   // comes first (nothing may run), then Git disabled (ADR-0002: no Roots can be
   // found), then `ti` not found.
@@ -1742,6 +1775,11 @@
       if (m.kind === 'show') el('wuShowOut').textContent = out;
       else el('wuList').textContent = m.error ? out : (m.text || '(no writeups)');
     }
+    else if (m.command === 'reviewData') {
+      if (m.error) { (m.kind === 'show' ? el('rvShowOut') : el('rvList')).textContent = 'Error: ' + m.error; }
+      else if (m.kind === 'show') el('rvShowOut').textContent = prettyOrRaw(m.text || '');
+      else renderReviewList(m.text || '[]');
+    }
     else if (m.command === 'newTicket') openCreate(); // the New Ticket palette command / toolbar button
     else if (m.command === 'goto') gotoTicket(m.id);
     else if (m.command === 'history') {
@@ -1787,6 +1825,7 @@
            !el('importOverlay').classList.contains('hidden') ||
            !el('usersOverlay').classList.contains('hidden') ||
            !el('writeupOverlay').classList.contains('hidden') ||
+           !el('reviewOverlay').classList.contains('hidden') ||
            !!openPop;
   }
 
@@ -1878,6 +1917,29 @@
     el('wuUnlink').onclick = function () {
       var w = el('wuId').value.trim(), t = el('wuLinkTicket').value.trim();
       if (w && t) post({ command: 'writeupUnlink', writeup: w, ticket: t });
+    };
+    // Reviews panel (ticket `7d6ec6`)
+    el('btnReviews').onclick = function () { closePop(); showReviews(); };
+    el('rvCloseBtn').onclick = function () { hideReviews(); };
+    el('reviewOverlay').addEventListener('click', function (e) { if (e.target === el('reviewOverlay')) hideReviews(); });
+    el('rvAll').onchange = function () { post({ command: 'reviewList', all: el('rvAll').checked ? 'true' : 'false' }); };
+    el('rvNew').onclick = function () {
+      post({ command: 'reviewNew', ticket: el('rvNewTicket').value.trim(), reviewers: el('rvNewReviewers').value.trim() });
+    };
+    el('rvShow').onclick = function () { post({ command: 'reviewShow', review: el('rvId').value.trim() }); };
+    el('rvUpdate').onclick = function () { post({ command: 'reviewUpdate', review: el('rvId').value.trim() }); };
+    el('rvApprove').onclick = function () { var r = el('rvId').value.trim(); if (r) post({ command: 'reviewApprove', review: r }); };
+    el('rvAddReviewer').onclick = function () {
+      var r = el('rvId').value.trim(), em = el('rvReviewer').value.trim();
+      if (r && em) post({ command: 'reviewAddReviewer', review: r, email: em });
+    };
+    el('rvCommentBtn').onclick = function () {
+      var r = el('rvId').value.trim(), b = el('rvBody').value.trim();
+      if (r && b) post({ command: 'reviewComment', review: r, body: b });
+    };
+    el('rvReqChanges').onclick = function () {
+      var r = el('rvId').value.trim(), b = el('rvBody').value.trim();
+      if (r && b) post({ command: 'reviewRequestChanges', review: r, body: b });
     };
     el('btnSync').onclick = function () { closePop(); post({ command: 'sync' }); };
     el('btnPush').onclick = function () { closePop(); post({ command: 'push' }); };
@@ -1998,6 +2060,7 @@
       }
       // Writeup panel has many fields + textareas — Esc closes, Enter does not submit.
       if (e.key === 'Escape' && !el('writeupOverlay').classList.contains('hidden')) { hideWriteups(); return; }
+      if (e.key === 'Escape' && !el('reviewOverlay').classList.contains('hidden')) { hideReviews(); return; }
       if (e.key === 'Escape' && !el('detailOverlay').classList.contains('hidden')) { hideDetailOverlay(); return; }
       if (!el('delViewOverlay').classList.contains('hidden')) {
         // No Enter-to-confirm: deletion is destructive, require the explicit click.

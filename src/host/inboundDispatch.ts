@@ -5,7 +5,7 @@ import type { DrawerTracker } from "./drawerTracker";
 import type { HostEnv } from "./hostEnv";
 import type { InboundMessage } from "./inbound";
 import type { WebviewPort } from "./webviewPort";
-import { historyMessage, statsMessage, usersMessage, writeupMessage } from "./wireState";
+import { historyMessage, reviewMessage, statsMessage, usersMessage, writeupMessage } from "./wireState";
 
 
 /** What handling a page message can touch: the service, the page itself and the host's own actions. */
@@ -164,6 +164,80 @@ export function dispatchInbound(msg: InboundMessage, ctx: DispatchContext): void
             return c.writeupList(false);
           })
           .then((r) => void webview.postMessage(writeupMessage("list", r))),
+      );
+      break;
+    case "reviewList": // ticket `7d6ec6`
+      onWork(
+        service
+          .run((c) => c.reviewList(msg.all))
+          .then((r) => void webview.postMessage(reviewMessage("list", r))),
+      );
+      break;
+    case "reviewShow": // ticket `7d6ec6`
+      onWork(
+        service
+          .run((c) => c.reviewShow(msg.review ?? undefined))
+          .then((r) => void webview.postMessage(reviewMessage("show", r))),
+      );
+      break;
+    case "reviewNew": // ticket `7d6ec6`
+      onWork(
+        service
+          .run(async (c) => {
+            await c.reviewNew({ ticket: msg.ticket ?? undefined, title: msg.title ?? undefined, reviewers: msg.reviewers });
+            return c.reviewList(false);
+          })
+          .then((r) => void webview.postMessage(reviewMessage("list", r))),
+      );
+      break;
+    case "reviewAddReviewer": // ticket `7d6ec6`
+      onWork(
+        service
+          .run(async (c) => {
+            await c.reviewAddReviewer(msg.review, msg.email);
+            return c.reviewShow(msg.review);
+          })
+          .then((r) => void webview.postMessage(reviewMessage("show", r))),
+      );
+      break;
+    case "reviewComment": // ticket `7d6ec6`
+      onWork(
+        service
+          .run(async (c) => {
+            await c.reviewComment(msg.review, msg.body);
+            return c.reviewShow(msg.review);
+          })
+          .then((r) => void webview.postMessage(reviewMessage("show", r))),
+      );
+      break;
+    case "reviewApprove": // ticket `7d6ec6`
+      onWork(
+        service
+          .run(async (c) => {
+            await c.reviewApprove(msg.review);
+            return c.reviewShow(msg.review);
+          })
+          .then((r) => void webview.postMessage(reviewMessage("show", r))),
+      );
+      break;
+    case "reviewRequestChanges": // ticket `7d6ec6`
+      onWork(
+        service
+          .run(async (c) => {
+            await c.reviewRequestChanges(msg.review, msg.body);
+            return c.reviewShow(msg.review);
+          })
+          .then((r) => void webview.postMessage(reviewMessage("show", r))),
+      );
+      break;
+    case "reviewUpdate": // ticket `7d6ec6`
+      onWork(
+        service
+          .run(async (c) => {
+            await c.reviewUpdate(msg.review ?? undefined);
+            return c.reviewShow(msg.review ?? undefined);
+          })
+          .then((r) => void webview.postMessage(reviewMessage("show", r))),
       );
       break;
     case "show": // open (or switch) the drawer; it then follows every reload

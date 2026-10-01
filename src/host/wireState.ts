@@ -100,3 +100,13 @@ export function writeupMessage(kind: "list" | "show", result: RunResult<string>)
   };
 }
 
+/** Code review data message (ticket `7d6ec6`). */
+export function reviewMessage(kind: "list" | "show", result: RunResult<string>) {
+  return {
+    command: "reviewData",
+    kind,
+    text: result.ok ? result.value : "",
+    error: result.ok ? "" : result.error,
+  };
+}
+

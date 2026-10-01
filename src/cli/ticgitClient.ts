@@ -153,6 +153,59 @@ export class TicgitClient {
     await this.exec(["writeup", "unlink", writeup, ticket]);
   }
 
+  /** List reviews in JSON format (ticket `7d6ec6`). */
+  async reviewList(all = false, status?: string): Promise<string> {
+    const res = await this.exec([
+      "review",
+      "list",
+      ...(all ? ["--all"] : []),
+      ...(status ? ["--status", status] : []),
+      "--json",
+    ]);
+    return res.stdout;
+  }
+
+  /** Show a review in JSON format (ticket `7d6ec6`). */
+  async reviewShow(review?: string): Promise<string> {
+    const res = await this.exec(["review", "show", ...(review ? [review] : []), "--json"]);
+    return res.stdout;
+  }
+
+  /** Create a new review for the current branch (ticket `7d6ec6`). */
+  async reviewNew(o: { ticket?: string; title?: string; reviewers?: string[] }): Promise<void> {
+    await this.exec([
+      "review",
+      "new",
+      ...(o.ticket ? ["--ticket", o.ticket] : []),
+      ...(o.title ? ["--title", o.title] : []),
+      ...(o.reviewers ?? []).flatMap((r) => ["--reviewer", r]),
+    ]);
+  }
+
+  /** Add a reviewer to a review (ticket `7d6ec6`). */
+  async reviewAddReviewer(review: string, email: string): Promise<void> {
+    await this.exec(["review", "add-reviewer", review, email]);
+  }
+
+  /** Add a comment to a review (ticket `7d6ec6`). */
+  async reviewComment(review: string, body: string): Promise<void> {
+    await this.exec(["review", "comment", review, body]);
+  }
+
+  /** Approve a review (ticket `7d6ec6`). */
+  async reviewApprove(review: string): Promise<void> {
+    await this.exec(["review", "approve", review]);
+  }
+
+  /** Request changes on a review (ticket `7d6ec6`). */
+  async reviewRequestChanges(review: string, body: string): Promise<void> {
+    await this.exec(["review", "request-changes", review, body]);
+  }
+
+  /** Update review metadata or integration sha (ticket `7d6ec6`). */
+  async reviewUpdate(review?: string): Promise<void> {
+    await this.exec(["review", "update", ...(review ? [review] : [])]);
+  }
 
   /**
    * The Root's `git config user.email` (the Me filter), or "" when unset or

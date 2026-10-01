@@ -466,13 +466,13 @@ body { margin:0; background:var(--ground); color:var(--fg); font-family:var(--ui
 }
 .copy-toast.show { opacity: 1; transform: translateY(0); }
 
-#writeupOverlay {
+#writeupOverlay, #reviewOverlay {
   position: fixed; inset: 0; z-index: 55;
   display: flex; align-items: center; justify-content: center;
   background: rgba(0, 0, 0, .38);
 }
-#writeupOverlay.hidden { display: none; }
-#writeupCard {
+#writeupOverlay.hidden, #reviewOverlay.hidden { display: none; }
+#writeupCard, #reviewCard {
   width: min(520px, 94vw); max-height: 90vh; overflow: auto;
   background: var(--panel); color: var(--fg);
   border: 1px solid var(--border-strong); border-radius: 8px;
@@ -485,3 +485,8 @@ body { margin:0; background:var(--ground); color:var(--fg); font-family:var(--ui
 }
 .cli-out:empty { display: none; }
 .inline-chk { font-weight: 400; font-size: 10.5px; color: var(--muted); text-transform: none; letter-spacing: 0; }
+
+/* Code reviews list (ticket `7d6ec6`) */
+.rv-row { padding: 2px 0; border-bottom: 1px solid var(--border); }
+.rv-row .rv-br { font-weight: 600; }
+.rv-row .rv-st { color: var(--muted); }

@@ -48,6 +48,14 @@ export type InboundMessage =
   | { command: "writeupClose"; id: string } // ticket `b4c4f4`
   | { command: "writeupLink"; writeup: string; ticket: string } // ticket `b4c4f4`
   | { command: "writeupUnlink"; writeup: string; ticket: string } // ticket `b4c4f4`
+  | { command: "reviewList"; all: boolean } // ticket `7d6ec6`
+  | { command: "reviewShow"; review: string | null } // ticket `7d6ec6`
+  | { command: "reviewUpdate"; review: string | null } // ticket `7d6ec6`
+  | { command: "reviewNew"; ticket: string | null; title: string | null; reviewers: string[] } // ticket `7d6ec6`
+  | { command: "reviewAddReviewer"; review: string; email: string } // ticket `7d6ec6`
+  | { command: "reviewComment"; review: string; body: string } // ticket `7d6ec6`
+  | { command: "reviewRequestChanges"; review: string; body: string } // ticket `7d6ec6`
+  | { command: "reviewApprove"; review: string } // ticket `7d6ec6`
   | { command: "openGitSetting" }
   | { command: "openTiSetting" }
   | { command: "manageTrust" };
@@ -130,6 +138,38 @@ export function parseInbound(raw: unknown): InboundMessage | null {
       const writeup = trimmed(f.writeup);
       const ticket = trimmed(f.ticket);
       return writeup && ticket ? { command: "writeupUnlink", writeup, ticket } : null;
+    }
+    case "reviewList": // ticket `7d6ec6`
+      return { command: "reviewList", all: f.all === true || f.all === "true" };
+    case "reviewShow": // ticket `7d6ec6`
+      return { command: "reviewShow", review: trimmed(f.review) || null };
+    case "reviewUpdate": // ticket `7d6ec6`
+      return { command: "reviewUpdate", review: trimmed(f.review) || null };
+    case "reviewNew": // ticket `7d6ec6`
+      return {
+        command: "reviewNew",
+        ticket: trimmed(f.ticket) || null,
+        title: trimmed(f.title) || null,
+        reviewers: stringList(f.reviewers),
+      };
+    case "reviewAddReviewer": { // ticket `7d6ec6`
+      const review = trimmed(f.review);
+      const email = trimmed(f.email);
+      return review && email ? { command: "reviewAddReviewer", review, email } : null;
+    }
+    case "reviewComment": { // ticket `7d6ec6`
+      const review = trimmed(f.review);
+      const body = trimmed(f.body);
+      return review && body ? { command: "reviewComment", review, body } : null;
+    }
+    case "reviewRequestChanges": { // ticket `7d6ec6`
+      const review = trimmed(f.review);
+      const body = trimmed(f.body);
+      return review && body ? { command: "reviewRequestChanges", review, body } : null;
+    }
+    case "reviewApprove": { // ticket `7d6ec6`
+      const review = trimmed(f.review);
+      return review ? { command: "reviewApprove", review } : null;
     }
     case "importGh": // ticket `e1d31f`
       return { command: "importGh", repo: trimmed(f.repo) || null };
