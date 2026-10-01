@@ -136,8 +136,13 @@ export function dispatchInbound(msg: InboundMessage, ctx: DispatchContext): void
     // Ticket metadata exchange (ticket `d872f6`); labelled so failures and successes get friendly text.
     case "sync":
     case "push":
-    case "importGh":
       onWork(tiOperations[msg.command](service));
+      break;
+    case "importGh": // ticket `e1d31f`
+      onWork(service.mutate("importGh", (c) => c.importGh(msg.repo ?? undefined)));
+      break;
+    case "importLinear": // ticket `e1d31f`
+      onWork(service.mutate("importLinear", (c) => c.importLinear(msg.team ?? undefined, msg.limit ?? undefined)));
       break;
     case "setRoot":
       onWork(service.setRoot(msg.root));

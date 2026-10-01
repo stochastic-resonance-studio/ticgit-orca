@@ -164,6 +164,31 @@
     </div>
   </div>
 
+  <div id="importOverlay" class="hidden" role="dialog" aria-modal="true" aria-labelledby="iovTitle">
+    <div id="importCard">
+      <div class="ov-head"><h2 id="iovTitle">Import tickets</h2></div>
+      <div class="ov-body">
+        <label class="fl">Source
+          <select id="iovSource">
+            <option value="gh">GitHub</option>
+            <option value="linear">Linear</option>
+          </select>
+        </label>
+        <label class="fl gh-only">Repo (owner/name — blank uses the current repo)
+          <input id="iovRepo" type="text" placeholder="owner/name" /></label>
+        <label class="fl linear-only">Linear team key (blank lists available teams)
+          <input id="iovTeam" type="text" placeholder="ENG" /></label>
+        <label class="fl linear-only">Limit
+          <input id="iovLimit" type="number" min="1" placeholder="1000" /></label>
+        <div id="iovError" class="ov-error" role="alert" aria-live="assertive"></div>
+      </div>
+      <div class="ov-foot">
+        <button id="iovCancel" class="tbtn">Cancel</button>
+        <button id="iovRun" class="tbtn primary">Import</button>
+      </div>
+    </div>
+  </div>
+
   <div id="statsOverlay" class="hidden" role="dialog" aria-modal="true" aria-labelledby="statsTitle">
     <div id="statsCard">
       <div class="ov-head"><h2 id="statsTitle">Stats</h2></div>

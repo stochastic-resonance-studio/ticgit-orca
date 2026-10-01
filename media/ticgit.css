@@ -186,18 +186,20 @@ body { margin:0; background:var(--ground); color:var(--fg); font-family:var(--ui
 }
 .list-empty { padding: 24px 12px; text-align: center; color: var(--faint); font-size: 12px; }
 
-#viewOverlay, #delViewOverlay {
+#viewOverlay, #delViewOverlay, #importOverlay {
   position: fixed; inset: 0; z-index: 55;
   display: flex; align-items: center; justify-content: center;
   background: rgba(0, 0, 0, .38);
 }
-#viewOverlay.hidden, #delViewOverlay.hidden { display: none; }
-#viewCard, #delViewCard {
+#viewOverlay.hidden, #delViewOverlay.hidden, #importOverlay.hidden { display: none; }
+#viewCard, #delViewCard, #importCard {
   width: min(360px, 90vw);
   background: var(--panel); color: var(--fg);
   border: 1px solid var(--border-strong); border-radius: 8px;
   box-shadow: 0 8px 32px rgba(0, 0, 0, .35);
 }
+.fl.gh-only, .fl.linear-only { display: flex; }
+.fl.gh-only.hidden, .fl.linear-only.hidden { display: none; }
 
 #statsOverlay {
   position: fixed; inset: 0; z-index: 55;

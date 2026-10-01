@@ -369,10 +369,8 @@
   }
   function renderToolbarHints() {
     var noMeta = state.metaRemoteConfigured === false;
-    var noGh = state.ghAvailable === false;
     setHint(el('btnSync'), noMeta, 'No sync remote configured — run `ti init` (needs a git remote)');
     setHint(el('btnPush'), noMeta, 'No sync remote configured — run `ti init` (needs a git remote)');
-    setHint(el('btnImport'), noGh, 'GitHub import needs the gh CLI');
   }
   function closePop() {
     if (!openPop) return;
@@ -1541,6 +1539,50 @@
     restoreFocusTo = null;
   }
 
+  // --- import overlay (ti import gh | linear, ticket `e1d31f`) ---
+  var importTrap = null;
+  function updateImportRows() {
+    var src = el('iovSource').value;
+    Array.prototype.forEach.call(document.querySelectorAll('.gh-only'), function (n) {
+      n.classList.toggle('hidden', src !== 'gh');
+    });
+    Array.prototype.forEach.call(document.querySelectorAll('.linear-only'), function (n) {
+      n.classList.toggle('hidden', src !== 'linear');
+    });
+  }
+  function showImport() {
+    restoreFocusTo = document.activeElement;
+    el('iovError').textContent = '';
+    var ghOpt = el('iovSource').querySelector('option[value="gh"]');
+    if (state.ghAvailable === false) {
+      if (ghOpt) { ghOpt.disabled = true; ghOpt.title = 'GitHub import needs the gh CLI'; }
+      el('iovSource').value = 'linear';
+    } else {
+      if (ghOpt) { ghOpt.disabled = false; ghOpt.title = ''; }
+      el('iovSource').value = 'gh';
+    }
+    el('iovRepo').value = ''; el('iovTeam').value = ''; el('iovLimit').value = '';
+    updateImportRows();
+    var ov = el('importOverlay');
+    ov.classList.remove('hidden');
+    importTrap = trapFocus(ov);
+    el('iovSource').focus();
+  }
+  function hideImport() {
+    var ov = el('importOverlay'); ov.classList.add('hidden');
+    if (importTrap) { ov.removeEventListener('keydown', importTrap); importTrap = null; }
+    if (restoreFocusTo && restoreFocusTo.focus) restoreFocusTo.focus();
+    restoreFocusTo = null;
+  }
+  function runImport() {
+    if (el('iovSource').value === 'linear') {
+      post({ command: 'importLinear', team: el('iovTeam').value.trim(), limit: el('iovLimit').value.trim() });
+    } else {
+      post({ command: 'importGh', repo: el('iovRepo').value.trim() });
+    }
+    hideImport();
+  }
+
   // Nothing to show: the whole UI gives way to one empty state. Restricted Mode
   // comes first (nothing may run), then Git disabled (ADR-0002: no Roots can be
   // found), then `ti` not found.
@@ -1672,6 +1714,7 @@
            !el('viewOverlay').classList.contains('hidden') ||
            !el('delViewOverlay').classList.contains('hidden') ||
            !el('statsOverlay').classList.contains('hidden') ||
+           !el('importOverlay').classList.contains('hidden') ||
            !!openPop;
   }
 
@@ -1737,7 +1780,11 @@
     el('btnStats').onclick = function () { closePop(); showStats(); };
     el('btnSync').onclick = function () { closePop(); post({ command: 'sync' }); };
     el('btnPush').onclick = function () { closePop(); post({ command: 'push' }); };
-    el('btnImport').onclick = function () { closePop(); post({ command: 'importGh' }); };
+    el('btnImport').onclick = function () { closePop(); showImport(); };
+    el('iovSource').onchange = updateImportRows;
+    el('iovCancel').onclick = function () { hideImport(); };
+    el('iovRun').onclick = function () { runImport(); };
+    el('importOverlay').addEventListener('click', function (e) { if (e.target === el('importOverlay')) hideImport(); });
     el('rootSelect').onchange = function (e) { post({ command: 'setRoot', root: e.target.value }); };
     el('btnInit').onclick = function () { post({ command: 'init' }); };
 
@@ -1838,6 +1885,11 @@
     document.addEventListener('keydown', function (e) {
       if (e.key === 'Escape' && openPop) { closePop(); return; }
       if (e.key === 'Escape' && !el('statsOverlay').classList.contains('hidden')) { hideStats(); return; }
+      if (!el('importOverlay').classList.contains('hidden')) {
+        if (e.key === 'Escape') hideImport();
+        else if (e.key === 'Enter') runImport();
+        return;
+      }
       if (e.key === 'Escape' && !el('detailOverlay').classList.contains('hidden')) { hideDetailOverlay(); return; }
       if (!el('delViewOverlay').classList.contains('hidden')) {
         // No Enter-to-confirm: deletion is destructive, require the explicit click.

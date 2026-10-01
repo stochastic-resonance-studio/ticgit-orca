@@ -33,7 +33,8 @@ export type InboundMessage =
   | { command: "init" }
   | { command: "sync" }
   | { command: "push" }
-  | { command: "importGh" }
+  | { command: "importGh"; repo: string | null } // ticket `e1d31f`
+  | { command: "importLinear"; team: string | null; limit: number | null } // ticket `e1d31f`
   | { command: "setRoot"; root: string }
   | { command: "stats" } // ticket `d449a1`
   | { command: "openGitSetting" }
@@ -70,12 +71,18 @@ export function parseInbound(raw: unknown): InboundMessage | null {
     case "init":
     case "sync":
     case "push":
-    case "importGh":
     case "stats": // ticket `d449a1`
     case "openGitSetting":
     case "openTiSetting":
     case "manageTrust":
       return { command: f.command };
+    case "importGh": // ticket `e1d31f`
+      return { command: "importGh", repo: trimmed(f.repo) || null };
+    case "importLinear": { // ticket `e1d31f`
+      const rawLimit = typeof f.limit === "number" ? f.limit : Number(trimmed(f.limit));
+      const limit = Number.isInteger(rawLimit) && rawLimit > 0 ? rawLimit : null;
+      return { command: "importLinear", team: trimmed(f.team) || null, limit };
+    }
     case "copyId":
       return id ? { command: "copyId", id } : null;
     case "history": // ticket `6c4b6d`

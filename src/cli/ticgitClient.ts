@@ -231,9 +231,21 @@ export class TicgitClient {
     await this.exec(["push"]);
   }
 
-  /** Imports the GitHub issues of the Root's repository as Tickets, through `gh`. */
-  async importGh(): Promise<void> {
-    await this.exec(["import", "gh"]);
+  /** Imports the GitHub issues of the Root's repository as Tickets, through `gh` (ticket `e1d31f`). */
+  async importGh(repo?: string): Promise<void> {
+    const trimmed = repo?.trim();
+    await this.exec(trimmed ? ["import", "gh", "--repo", trimmed] : ["import", "gh"]);
+  }
+
+  /** Imports issues from Linear (`ti import linear`, ticket `e1d31f`). */
+  async importLinear(team?: string, limit?: number): Promise<void> {
+    const trimmedTeam = team?.trim();
+    await this.exec([
+      "import",
+      "linear",
+      ...(trimmedTeam ? ["--team", trimmedTeam] : []),
+      ...(limit !== undefined ? ["--limit", String(limit)] : []),
+    ]);
   }
 
   /** Creates a Ticket; title and description go through a temp file (title, blank line, description). */

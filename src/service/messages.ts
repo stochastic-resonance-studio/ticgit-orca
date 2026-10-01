@@ -26,7 +26,7 @@ export function writeErrorText(rawMessage: string): Message | null {
 }
 
 /** The labelled operations: the writes whose outcome gets friendly text. Unlabelled writes (assign, state, ...) are plain. */
-export type OperationLabel = "close" | "checkout" | "sync" | "push" | "importGh" | "saveView" | "deleteView" | "init";
+export type OperationLabel = "close" | "checkout" | "sync" | "push" | "importGh" | "importLinear" | "saveView" | "deleteView" | "init";
 
 /** What one labelled operation says: on success, and (optionally) when it fails in an operation-specific way. */
 interface OperationTexts {
@@ -45,6 +45,13 @@ const operations: Record<OperationLabel, OperationTexts> = {
     failure: {
       title: "GitHub import unavailable",
       body: "GitHub import needs the `gh` CLI installed and authenticated, and a GitHub repo. Install/auth gh, then retry.",
+    },
+  },
+  importLinear: { // ticket `e1d31f`
+    success: { title: "Import complete", body: "Finished importing issues from Linear." },
+    failure: {
+      title: "Linear import unavailable",
+      body: "Linear import needs a Linear API token in the environment and a valid team key. Set it up, then retry (leave the team blank to list available teams).",
     },
   },
   saveView: { success: { title: "View saved", body: "Saved the current filters as a view." } },
