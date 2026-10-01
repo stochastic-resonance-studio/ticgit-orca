@@ -167,3 +167,20 @@ export function parseStats(text: string): Stats {
   };
 }
 
+/**
+ * Parse users mailmap from `ti users --json` (ticket `b77885`).
+ */
+export function parseUsers(text: string): Record<string, string[]> {
+  const raw = JSON.parse(text);
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
+    throw new Error("expected a JSON object from `ti users`");
+  }
+  const res: Record<string, string[]> = {};
+  for (const [k, val] of Object.entries(raw as Record<string, unknown>)) {
+    if (Array.isArray(val)) {
+      res[k] = val.filter((item): item is string => typeof item === "string");
+    }
+  }
+  return res;
+}
+

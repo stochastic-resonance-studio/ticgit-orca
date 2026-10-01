@@ -1583,6 +1583,45 @@
     hideImport();
   }
 
+  // --- users mailmap (ti users, ticket `b77885`) ---
+  var usersTrap = null;
+  function renderUsers(users) {
+    var body = el('usersList'); if (!body) return;
+    var nicks = Object.keys(users || {});
+    var rows = [];
+    nicks.forEach(function (nick) {
+      (users[nick] || []).forEach(function (email) {
+        rows.push('<div class="user-row"><span class="u-nick">' + esc(nick) + '</span>' +
+          '<span class="u-email">' + esc(email) + '</span>' +
+          '<button type="button" class="u-del" data-nick="' + esc(nick) + '" data-email="' + esc(email) + '" title="Remove">✕</button></div>');
+      });
+    });
+    body.innerHTML = rows.length ? rows.join('') : '<span class="empty">No users mapped</span>';
+    Array.prototype.forEach.call(body.querySelectorAll('.u-del'), function (b) {
+      b.onclick = function () { post({ command: 'usersRemove', nick: b.getAttribute('data-nick'), email: b.getAttribute('data-email') }); };
+    });
+  }
+  function showUsers() {
+    restoreFocusTo = document.activeElement;
+    el('usersList').innerHTML = '<span class="empty">Loading…</span>';
+    el('uovNick').value = ''; el('uovEmail').value = '';
+    var ov = el('usersOverlay');
+    ov.classList.remove('hidden');
+    usersTrap = trapFocus(ov);
+    el('uovNick').focus();
+    post({ command: 'usersList' });
+  }
+  function hideUsers() {
+    var ov = el('usersOverlay'); ov.classList.add('hidden');
+    if (usersTrap) { ov.removeEventListener('keydown', usersTrap); usersTrap = null; }
+    if (restoreFocusTo && restoreFocusTo.focus) restoreFocusTo.focus();
+    restoreFocusTo = null;
+  }
+  function addUser() {
+    var nick = el('uovNick').value.trim(), email = el('uovEmail').value.trim();
+    if (nick && email) { post({ command: 'usersAdd', nick: nick, email: email }); el('uovNick').value = ''; el('uovEmail').value = ''; el('uovNick').focus(); }
+  }
+
   // Nothing to show: the whole UI gives way to one empty state. Restricted Mode
   // comes first (nothing may run), then Git disabled (ADR-0002: no Roots can be
   // found), then `ti` not found.
@@ -1672,6 +1711,14 @@
         renderStats(m.stats);
       }
     }
+    else if (m.command === 'users') {
+      if (m.error) {
+        var body = el('usersList');
+        if (body) body.innerHTML = '<span class="empty">Error: ' + esc(m.error) + '</span>';
+      } else {
+        renderUsers(m.users || {});
+      }
+    }
     else if (m.command === 'newTicket') openCreate(); // the New Ticket palette command / toolbar button
     else if (m.command === 'goto') gotoTicket(m.id);
     else if (m.command === 'history') {
@@ -1715,6 +1762,7 @@
            !el('delViewOverlay').classList.contains('hidden') ||
            !el('statsOverlay').classList.contains('hidden') ||
            !el('importOverlay').classList.contains('hidden') ||
+           !el('usersOverlay').classList.contains('hidden') ||
            !!openPop;
   }
 
@@ -1778,6 +1826,10 @@
     el('btnFilters').onclick = function (e) { e.stopPropagation(); openDropdown(el('filterPanel'), el('btnFilters')); };
     el('btnOverflow').onclick = function (e) { e.stopPropagation(); openDropdown(el('overflowMenu'), el('btnOverflow')); };
     el('btnStats').onclick = function () { closePop(); showStats(); };
+    el('btnUsers').onclick = function () { closePop(); showUsers(); };
+    el('uovClose').onclick = function () { hideUsers(); };
+    el('uovAdd').onclick = function () { addUser(); };
+    el('usersOverlay').addEventListener('click', function (e) { if (e.target === el('usersOverlay')) hideUsers(); });
     el('btnSync').onclick = function () { closePop(); post({ command: 'sync' }); };
     el('btnPush').onclick = function () { closePop(); post({ command: 'push' }); };
     el('btnImport').onclick = function () { closePop(); showImport(); };
@@ -1888,6 +1940,11 @@
       if (!el('importOverlay').classList.contains('hidden')) {
         if (e.key === 'Escape') hideImport();
         else if (e.key === 'Enter') runImport();
+        return;
+      }
+      if (!el('usersOverlay').classList.contains('hidden')) {
+        if (e.key === 'Escape') hideUsers();
+        else if (e.key === 'Enter') addUser();
         return;
       }
       if (e.key === 'Escape' && !el('detailOverlay').classList.contains('hidden')) { hideDetailOverlay(); return; }

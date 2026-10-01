@@ -4,7 +4,7 @@ import { join } from "node:path";
 import type { CommandResult, CommandRunner } from "./commandRunner";
 import { TicgitException } from "./ticgitException";
 import { parseSavedViews, type SavedView } from "./savedViews";
-import { parseHistory, parseStats, parseTicketJson, parseTicketList, type HistoryEntry, type Stats, type Ticket } from "./types";
+import { parseHistory, parseStats, parseTicketJson, parseTicketList, parseUsers, type HistoryEntry, type Stats, type Ticket } from "./types";
 
 
 /** The `ti list` dimensions a saved view can round-trip; blank means unset. */
@@ -83,6 +83,24 @@ export class TicgitClient {
   async stats(): Promise<Stats> {
     const res = await this.exec(["stats", "--json"]);
     return parseStats(res.stdout);
+  }
+
+  /** Users mailmap (ticket `b77885`). */
+  async users(): Promise<Record<string, string[]>> {
+    const res = await this.exec(["users", "--json"]);
+    return parseUsers(res.stdout);
+  }
+
+  /** Add a user mapping to the mailmap (ticket `b77885`). */
+  async usersAdd(nick: string, email: string): Promise<void> {
+    await this.exec(["users", "add", nick, email]);
+  }
+
+  /** Remove a user mapping from the mailmap (ticket `b77885`). */
+  async usersRemove(nick: string, email?: string): Promise<void> {
+    const args = ["users", "rm", nick];
+    if (email) args.push(email);
+    await this.exec(args);
   }
 
 

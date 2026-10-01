@@ -71,6 +71,7 @@
 
   <div id="overflowMenu" class="dropdown hidden" role="menu" aria-label="More actions">
     <button id="btnStats" class="dmenu-item">Stats</button>
+    <button id="btnUsers" class="dmenu-item">Users…</button>
     <button id="btnSync" class="dmenu-item">Sync</button>
     <button id="btnPush" class="dmenu-item">Push</button>
     <button id="btnImport" class="dmenu-item">Import</button>
@@ -194,5 +195,20 @@
       <div class="ov-head"><h2 id="statsTitle">Stats</h2></div>
       <div class="ov-body" id="statsBody"></div>
       <div class="ov-foot"><button id="statsClose" class="tbtn">Close</button></div>
+    </div>
+  </div>
+
+  <div id="usersOverlay" class="hidden" role="dialog" aria-modal="true" aria-labelledby="uovTitle">
+    <div id="usersCard">
+      <div class="ov-head"><h2 id="uovTitle">Users (nick → email)</h2></div>
+      <div class="ov-body">
+        <div id="usersList"></div>
+        <div class="row-inline">
+          <input id="uovNick" type="text" placeholder="nick" />
+          <input id="uovEmail" type="text" placeholder="email" />
+          <button id="uovAdd" type="button" class="tbtn primary">Add</button>
+        </div>
+      </div>
+      <div class="ov-foot"><button id="uovClose" class="tbtn">Close</button></div>
     </div>
   </div>

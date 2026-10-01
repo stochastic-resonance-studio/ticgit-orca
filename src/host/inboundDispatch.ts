@@ -5,7 +5,7 @@ import type { DrawerTracker } from "./drawerTracker";
 import type { HostEnv } from "./hostEnv";
 import type { InboundMessage } from "./inbound";
 import type { WebviewPort } from "./webviewPort";
-import { historyMessage, statsMessage } from "./wireState";
+import { historyMessage, statsMessage, usersMessage } from "./wireState";
 
 
 /** What handling a page message can touch: the service, the page itself and the host's own actions. */
@@ -63,6 +63,29 @@ export function dispatchInbound(msg: InboundMessage, ctx: DispatchContext): void
       break;
     case "stats": // ticket `d449a1`
       onWork(service.run((c) => c.stats()).then((r) => void webview.postMessage(statsMessage(r))));
+      break;
+    case "usersList": // ticket `b77885`
+      onWork(service.run((c) => c.users()).then((r) => void webview.postMessage(usersMessage(r))));
+      break;
+    case "usersAdd": // ticket `b77885`
+      onWork(
+        service
+          .run(async (c) => {
+            await c.usersAdd(msg.nick, msg.email);
+            return c.users();
+          })
+          .then((r) => void webview.postMessage(usersMessage(r))),
+      );
+      break;
+    case "usersRemove": // ticket `b77885`
+      onWork(
+        service
+          .run(async (c) => {
+            await c.usersRemove(msg.nick, msg.email ?? undefined);
+            return c.users();
+          })
+          .then((r) => void webview.postMessage(usersMessage(r))),
+      );
       break;
     case "show": // open (or switch) the drawer; it then follows every reload
       drawer.open(msg.id);

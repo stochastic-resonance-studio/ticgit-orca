@@ -81,3 +81,12 @@ export function statsMessage(result: RunResult<Stats>) {
   };
 }
 
+/** Users mailmap message (ticket `b77885`). */
+export function usersMessage(result: RunResult<Record<string, string[]>>) {
+  return {
+    command: "users",
+    users: result.ok ? result.value : {},
+    error: result.ok ? "" : result.error,
+  };
+}
+

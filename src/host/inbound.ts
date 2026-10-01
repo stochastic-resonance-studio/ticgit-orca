@@ -37,6 +37,9 @@ export type InboundMessage =
   | { command: "importLinear"; team: string | null; limit: number | null } // ticket `e1d31f`
   | { command: "setRoot"; root: string }
   | { command: "stats" } // ticket `d449a1`
+  | { command: "usersList" } // ticket `b77885`
+  | { command: "usersAdd"; nick: string; email: string } // ticket `b77885`
+  | { command: "usersRemove"; nick: string; email: string | null } // ticket `b77885`
   | { command: "openGitSetting" }
   | { command: "openTiSetting" }
   | { command: "manageTrust" };
@@ -72,10 +75,21 @@ export function parseInbound(raw: unknown): InboundMessage | null {
     case "sync":
     case "push":
     case "stats": // ticket `d449a1`
+    case "usersList": // ticket `b77885`
     case "openGitSetting":
     case "openTiSetting":
     case "manageTrust":
       return { command: f.command };
+    case "usersAdd": { // ticket `b77885`
+      const nick = trimmed(f.nick);
+      const email = trimmed(f.email);
+      return nick && email ? { command: "usersAdd", nick, email } : null;
+    }
+    case "usersRemove": { // ticket `b77885`
+      const nick = trimmed(f.nick);
+      const email = trimmed(f.email) || null;
+      return nick ? { command: "usersRemove", nick, email } : null;
+    }
     case "importGh": // ticket `e1d31f`
       return { command: "importGh", repo: trimmed(f.repo) || null };
     case "importLinear": { // ticket `e1d31f`

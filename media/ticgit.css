@@ -186,18 +186,23 @@ body { margin:0; background:var(--ground); color:var(--fg); font-family:var(--ui
 }
 .list-empty { padding: 24px 12px; text-align: center; color: var(--faint); font-size: 12px; }
 
-#viewOverlay, #delViewOverlay, #importOverlay {
+#viewOverlay, #delViewOverlay, #importOverlay, #usersOverlay {
   position: fixed; inset: 0; z-index: 55;
   display: flex; align-items: center; justify-content: center;
   background: rgba(0, 0, 0, .38);
 }
-#viewOverlay.hidden, #delViewOverlay.hidden, #importOverlay.hidden { display: none; }
-#viewCard, #delViewCard, #importCard {
-  width: min(360px, 90vw);
+#viewOverlay.hidden, #delViewOverlay.hidden, #importOverlay.hidden, #usersOverlay.hidden { display: none; }
+#viewCard, #delViewCard, #importCard, #usersCard {
+  width: min(420px, 90vw); max-height: 88vh; overflow: auto;
   background: var(--panel); color: var(--fg);
   border: 1px solid var(--border-strong); border-radius: 8px;
   box-shadow: 0 8px 32px rgba(0, 0, 0, .35);
 }
+.user-row { display: flex; align-items: baseline; gap: 8px; font-size: 12px; padding: 3px 0; border-bottom: 1px solid var(--border); }
+.user-row .u-nick { font-weight: 600; flex: 0 0 28%; overflow: hidden; text-overflow: ellipsis; }
+.user-row .u-email { flex: 1; color: var(--muted); word-break: break-all; }
+.user-row .u-del { background: none; border: none; color: var(--faint); cursor: pointer; font-size: 12px; }
+.user-row .u-del:hover { color: var(--s-block); }
 .fl.gh-only, .fl.linear-only { display: flex; }
 .fl.gh-only.hidden, .fl.linear-only.hidden { display: none; }
 
