@@ -6,13 +6,14 @@ The frontend was originally forked from the JetBrains plugin's `ticgit.html/.css
 
 ## Last-Synced Commit
 
-- **Synced commit**: `54e240e` (`54e240eb76c1f016f4be2b75a137aa599e829dc7`)
-- **Ported delta**: `ceb44e4..54e240e` (tickets `4d408a`, `53123a`, `72f66e`, recorded in `503747` under epic `5c6f44`)
+- **Synced commit**: `53380e5` (`53380e58e8779d6eb28d6379911fdb9c3be585f5`)
+- **Ported delta**: `54e240e..53380e5` (tickets `692da4`, `b31e9a`, `6c4b6d`, `d449a1`, `89bcec`, `e1d31f`, `b77885`, `b4c4f4`, `7d6ec6`, `30ae11`, under spec `8bb06c`)
+- **Previous delta**: `ceb44e4..54e240e` (tickets `4d408a`, `53123a`, `72f66e`, recorded in `503747` under epic `5c6f44`)
 
 To inspect changes introduced in JetBrains since this commit:
 
 ```sh
-git -C ../ticgit-jetbrains log 54e240e..HEAD -- src/main/resources/toolwindow src/main/kotlin
+git -C ../ticgit-jetbrains log 53380e5..HEAD -- src/main/resources/toolwindow src/main/kotlin
 ```
 
 Generic form for any `<sha>`:
@@ -38,6 +39,8 @@ The following JetBrains-specific components and changes are intentionally exclud
 3. **JDK and IDE Configs**: Gradle wrapper, JVM targets, IntelliJ IDEA run configurations (`.run/`), and JetBrains SDK dependencies.
 4. **`ticgit` Skill Docs**: Agent skills documentation specific to the JetBrains plugin development setup.
 5. **`setStatus` Removal**: The JetBrains plugin removed a dead `setStatus` client method. The VS Code extension never implemented `setStatus` (there is no `ti status` CLI command; ticket status is derived from State as documented in `CONTEXT.md`), so there was no counterpart to remove.
+6. **Polling auto-refresh (JetBrains 0.4.0)**: JetBrains refreshes its tool window on a timer (`RefreshPolicy`, the persisted auto-refresh settings and their settings UI, commits `f676671`, `654b589`, `ed492de`, `42f44d8`, `f734e22`, `a35a9c4`). The VS Code extension keeps the view live with a file-system watcher on the git-meta files plus a refresh when the view regains focus (ticket `e05235`), so a polling timer would duplicate it.
+7. **JetBrains release/changelog commits**: `ce5dcf6`, `333bc45`, `0b127f6`, `53380e5` are not applicable (the VS Code repo has no changelog).
 
 ## Sync Procedure for Future Ports
 
