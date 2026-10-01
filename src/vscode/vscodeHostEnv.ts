@@ -35,6 +35,7 @@ export async function createVscodeHostEnv(context: vscode.ExtensionContext): Pro
     watchGitDir: watchGitDir,
     initialized: isInitialized,
     system: createSystemProbe(),
+    clipboard: { writeText: (text) => Promise.resolve(vscode.env.clipboard.writeText(text)) },
   };
 }
 

@@ -47,4 +47,6 @@ export interface HostEnv {
   system: SystemProbe;
   /** Reveal a setting (by id, e.g. `git.enabled`) in the Settings UI. */
   openSetting(id: string): void;
+  /** System clipboard access (ticket `b31e9a`). */
+  clipboard: { writeText(text: string): Promise<void> };
 }

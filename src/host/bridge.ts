@@ -12,7 +12,7 @@ export { newTicketMessage } from "./inboundDispatch";
 /** What the bridge needs of the host beside the page itself. */
 export interface BridgeDeps {
   service: TicgitService;
-  env: Pick<HostEnv, "config" | "openSetting" | "manageTrust" | "notifications">;
+  env: Pick<HostEnv, "config" | "openSetting" | "manageTrust" | "notifications" | "clipboard">;
   onWork: (p: Promise<unknown>) => void;
   /** Consumes a New Ticket command issued before this page existed (ticket `4e03a0`); true at most once. */
   takeNewTicketRequest: () => boolean;

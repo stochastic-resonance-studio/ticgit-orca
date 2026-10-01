@@ -59,6 +59,7 @@ function assemble<R extends CommandRunner>(opts: HarnessOptions, runner: R) {
   const openedSettings: string[] = [];
   const notifications: Array<{ level: NotificationLevel; message: string; actions: NotificationAction[] }> = [];
   const confirmations: Array<{ message: string; button: string }> = [];
+  const copied: string[] = [];
   const output: string[] = [];
   let outputShown = 0;
   const trust = createFakeTrust(opts.trusted ?? true);
@@ -106,6 +107,7 @@ function assemble<R extends CommandRunner>(opts: HarnessOptions, runner: R) {
       const init = opts.initialized ?? true;
       return Promise.resolve(typeof init === "function" ? init(root) : init);
     },
+    clipboard: { writeText: async (t) => void copied.push(t) },
   };
   const host = createTicgitHost({ runner, env });
 
@@ -225,6 +227,8 @@ function assemble<R extends CommandRunner>(opts: HarnessOptions, runner: R) {
     },
     stateMessages: () => posted.filter((m) => m.command === "state").map((m) => m.state),
     lastState: () => posted.filter((m) => m.command === "state").at(-1)?.state,
+    /** Texts written to the clipboard, in order. */
+    copied: () => copied,
   };
 }
 

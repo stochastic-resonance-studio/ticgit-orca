@@ -10,7 +10,7 @@ import type { WebviewPort } from "./webviewPort";
 export interface DispatchContext {
   service: TicgitService;
   webview: WebviewPort;
-  env: Pick<HostEnv, "openSetting" | "manageTrust" | "notifications">;
+  env: Pick<HostEnv, "openSetting" | "manageTrust" | "notifications" | "clipboard">;
   drawer: DrawerTracker;
   onWork: (p: Promise<unknown>) => void;
   /** Re-delivers settings and current state, as a booting page needs them. */
@@ -50,6 +50,9 @@ export function dispatchInbound(msg: InboundMessage, ctx: DispatchContext): void
       break;
     case "focus": // the page regained focus (bridge.js)
       ctx.refreshOnFocus();
+      break;
+    case "copyId": // ticket `b31e9a`
+      void env.clipboard.writeText(msg.id);
       break;
     case "show": // open (or switch) the drawer; it then follows every reload
       drawer.open(msg.id);

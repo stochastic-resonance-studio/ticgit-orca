@@ -1,5 +1,16 @@
 (function () {
   function post(msg) { if (window.__ticgitPost) window.__ticgitPost(JSON.stringify(msg)); }
+  function showCopyToast(anchor) {
+    var tip = document.getElementById('copyToast');
+    if (!tip) { tip = document.createElement('div'); tip.id = 'copyToast'; tip.className = 'copy-toast'; document.body.appendChild(tip); }
+    tip.textContent = 'copied ✓';
+    var r = anchor.getBoundingClientRect();
+    tip.style.left = Math.round(r.left) + 'px';
+    tip.style.top = Math.round(r.bottom + 6) + 'px';
+    tip.classList.add('show');
+    if (tip._t) clearTimeout(tip._t);
+    tip._t = setTimeout(function () { tip.classList.remove('show'); }, 1200);
+  }
   function el(id) { return document.getElementById(id); }
   function esc(s) { return String(s).replace(/[&<>"]/g, function (c) {
     return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]; }); }
@@ -264,7 +275,7 @@
     return '<div class="bcard' + (blocked ? ' blocked' : '') + '" data-id="' + esc(t.id) + '" role="button" tabindex="0" aria-label="' + esc(label) + '">' +
       '<div class="bcard-title">' + esc(t.title) + relBadges(t, byId) + '</div>' +
       '<div class="bcard-foot">' +
-        '<span class="bcard-id" aria-hidden="true">#' + esc(idShort) + '</span>' +
+        '<span class="bcard-id copyid" title="Double-click to copy id" data-copy="' + esc(t.id) + '" aria-hidden="true">#' + esc(idShort) + '</span>' +
         (t.priority ? '<span class="bcard-pri" aria-hidden="true" title="Priority">P' + esc(t.priority) + '</span>' : '') +
         '<button type="button" class="bcard-move" data-act="move" aria-label="Move to column">⇄</button>' +
         '<button type="button" class="bcard-assign" data-act="assign" aria-label="Set assignee">' +
@@ -1039,7 +1050,7 @@
       li.innerHTML = disc +
         '<span class="st" aria-hidden="true">' + dot(t) + '</span>' +
         '<span class="main"><div class="title">' + esc(t.title) + relBadges(t, byId) + '</div>' +
-          '<div class="sub"><span class="id">#' + esc(idShort) + '</span>' + chip(t.state) +
+          '<div class="sub"><span class="id copyid" title="Double-click to copy id" data-copy="' + esc(t.id) + '">#' + esc(idShort) + '</span>' + chip(t.state) +
             (t.milestone ? '<span>· ' + esc(t.milestone) + '</span>' : '') + '</div></span>' +
         // The right column: decorative metrics are aria-hidden because the row's
         // aria-label already announces priority/assignee/points; the kebab is a
@@ -1184,7 +1195,7 @@
     d.innerHTML =
       '<div class="d-head"><h2>' + esc(t.title) + '</h2>' +
         '<div class="meta">' + chip(t.state) +
-          '<span class="kv">id <b>#' + esc(idShort) + '</b></span>' +
+          '<span class="kv">id <b class="copyid" title="Double-click to copy id" data-copy="' + esc(t.id) + '">#' + esc(idShort) + '</b></span>' +
           '<span class="kv">assignee <b>' + esc(t.assigned || '—') + '</b></span>' +
           '<span class="kv">points <b>' + esc(t.points || '–') + '</b></span>' +
           '<span class="kv">priority <b>' + esc(t.priority || '–') + '</b></span>' +
@@ -1633,6 +1644,18 @@
     });
     document.addEventListener('click', function (e) {
       if (openPop && !openPop.contains(e.target) && !e.target.closest('[data-act]')) closePop();
+    });
+    // Copy the full ticket id on double-click of its id badge; swallow the
+    // single clicks (capture phase) so the row/card doesn't open mid-copy (ticket `b31e9a`).
+    document.addEventListener('click', function (e) {
+      if (e.target.closest && e.target.closest('.copyid')) { e.stopPropagation(); }
+    }, true);
+    document.addEventListener('dblclick', function (e) {
+      var n = e.target.closest && e.target.closest('.copyid');
+      if (!n) return;
+      e.preventDefault(); e.stopPropagation();
+      var id = n.getAttribute('data-copy');
+      if (id) { post({ command: 'copyId', id: id }); showCopyToast(n); }
     });
     document.addEventListener('mousemove', onBoardMouseMove);
     document.addEventListener('mouseup', onBoardMouseUp);

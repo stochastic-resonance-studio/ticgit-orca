@@ -399,3 +399,14 @@ body { margin:0; background:var(--ground); color:var(--fg); font-family:var(--ui
 .gated { display:none !important; }
 #untrusted, #gitOff, #tiMissing { display:flex; flex-direction:column; align-items:flex-start; gap:10px; padding:16px 12px; font-size:12.5px; color:var(--fg); }
 #untrusted p, #gitOff p, #tiMissing p { margin:0; }
+
+.copyid { cursor: pointer; }
+.copyid:hover { text-decoration: underline; }
+.copy-toast {
+  position: fixed; z-index: 9999; pointer-events: none;
+  padding: 3px 8px; border-radius: 5px; font-size: 11px; font-family: var(--mono);
+  color: var(--fg); background: var(--panel); border: 1px solid var(--accent);
+  box-shadow: 0 2px 8px rgba(0,0,0,.25);
+  opacity: 0; transform: translateY(-2px); transition: opacity .15s, transform .15s;
+}
+.copy-toast.show { opacity: 1; transform: translateY(0); }
