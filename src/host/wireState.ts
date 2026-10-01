@@ -1,5 +1,7 @@
-import { countOpen, type Ticket } from "../cli/types";
+import { countOpen, type HistoryEntry, type Ticket } from "../cli/types";
 import type { TicgitState } from "../service/state";
+import type { RunResult } from "../service/ticgitService";
+
 
 /** Ticket in the shape the webview front end consumes (kept from the JetBrains bridge). */
 function wireTicket(t: Ticket) {
@@ -57,3 +59,14 @@ export function stateMessage(state: TicgitState) {
 export function detailMessage(ticket: Ticket | null) {
   return { command: "detail", ticket: ticket === null ? null : wireTicket(ticket) };
 }
+
+/** The ticket change history for the drawer (ticket `6c4b6d`). */
+export function historyMessage(id: string, result: RunResult<HistoryEntry[]>) {
+  return {
+    command: "history",
+    id,
+    entries: result.ok ? result.value : [],
+    error: result.ok ? "" : result.error,
+  };
+}
+

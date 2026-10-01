@@ -118,6 +118,15 @@ body { margin:0; background:var(--ground); color:var(--fg); font-family:var(--ui
 .cmt .h { display:flex; justify-content:space-between; font-size:10.5px; color:var(--faint); margin-bottom:3px; }
 .cmt .h b { color:var(--fg); font-weight:600; }
 .cmt .b { font-size:12px; }
+.history { margin-top:16px; }
+.hist-list { display:flex; flex-direction:column; gap:3px; }
+.hist-entry { display:flex; flex-wrap:wrap; align-items:baseline; gap:6px; font-size:11px;
+  padding:3px 0; border-bottom:1px solid var(--border); }
+.hist-at { font-family:var(--mono); font-variant-numeric:tabular-nums; color:var(--faint); }
+.hist-field { color:var(--fg); font-weight:600; }
+.hist-op { color:var(--accent); }
+.hist-val { color:var(--fg); }
+.hist-who { color:var(--faint); margin-left:auto; }
 .actions { display:flex; flex-wrap:wrap; gap:5px; padding:9px 14px; border-top:1px solid var(--border);
   position:sticky; bottom:0; background:var(--panel); }
 .abtn { font:inherit; font-size:11.5px; background:var(--ground); color:var(--fg);

@@ -74,7 +74,7 @@
   var state = {
     tickets: [], roots: [], activeRoot: '', gitDisabled: false, filters: {},
     binaryMissing: false, initialized: true, error: '', loading: false,
-    selectedId: null, detailTicket: null,
+    selectedId: null, detailTicket: null, detailHistory: null,
     metaRemoteConfigured: true, ghAvailable: true, currentUser: ''
   };
   // client-side view (UI-only, never sent to Kotlin)
@@ -1182,6 +1182,36 @@
       '</div>';
     return '<div class="relations"><p class="lbl">Relations</p>' + rows + actions + '</div>';
   }
+  // "2026-09-29T04:58:38Z" -> "2026-09-29 04:58". Tolerates missing/odd values (ticket `6c4b6d`).
+  function fmtHistAt(s) {
+    if (!s) return '';
+    return String(s).replace('T', ' ').slice(0, 16);
+  }
+  // Ticket change history (ti history). Lazy: a "Show history" button requests it
+  // from the backend, which replies with a 'history' message; once loaded for the
+  // shown ticket, the entries render in place (ticket `6c4b6d`).
+  function historySection(t) {
+    var h = state.detailHistory;
+    var body;
+    if (!h || h.id !== t.id) {
+      body = '<button type="button" class="tbtn histShow" data-histfor="' + esc(t.id) + '">Show history</button>';
+    } else if (h.error) {
+      body = '<span class="empty">Error: ' + esc(h.error) + '</span>';
+    } else if (!h.entries.length) {
+      body = '<span class="empty">No history.</span>';
+    } else {
+      body = '<div class="hist-list">' + h.entries.map(function (e) {
+        return '<div class="hist-entry">' +
+          '<span class="hist-at">' + esc(fmtHistAt(e.at)) + '</span>' +
+          '<span class="hist-field">' + esc(e.field) + '</span>' +
+          (e.operation ? '<span class="hist-op">' + esc(e.operation) + '</span>' : '') +
+          (e.value ? '<span class="hist-val">' + esc(e.value) + '</span>' : '') +
+          (e.email ? '<span class="hist-who">' + esc(e.email) + '</span>' : '') +
+          '</div>';
+      }).join('') + '</div>';
+    }
+    return '<div class="history"><p class="lbl">History</p>' + body + '</div>';
+  }
   function renderDetail(target) {
     var d = target || el('detail'); if (!d) return;
     var t = state.detailTicket;
@@ -1208,6 +1238,7 @@
         '<div class="desc">' + (t.description ? mdish(t.description) : '<span class="empty">No description</span>') + '</div>' +
         relationsSection(t) +
         (cmts ? '<div class="cmts">' + cmts + '</div>' : '') +
+        historySection(t) +
         '<div class="cmt-add">' +
           '<textarea class="cmtBox" rows="2" placeholder="Add a comment…"></textarea>' +
           '<div class="row-end"><button class="cmtSend tbtn primary">Comment</button></div>' +
@@ -1228,6 +1259,9 @@
       var v = d.querySelector('.cmtBox').value.trim();
       if (v) post({ command: 'comment', id: t.id, value: v });
     };
+    var histBtn = d.querySelector('.histShow');
+    if (histBtn) histBtn.onclick = function () { post({ command: 'history', id: t.id }); };
+
     Array.prototype.forEach.call(d.querySelectorAll('.rel-link'), function (b) {
       b.onclick = function () { openCardDetail(b.getAttribute('data-rel')); };
     });
@@ -1499,8 +1533,18 @@
     else if (m.command === 'state') setState(m.state || {});
     else if (m.command === 'newTicket') openCreate(); // the New Ticket palette command / toolbar button
     else if (m.command === 'goto') gotoTicket(m.id);
+    else if (m.command === 'history') {
+      if (!state.detailTicket || state.detailTicket.id !== m.id) return;
+      state.detailHistory = { id: m.id, entries: m.entries || [], error: m.error || '' };
+      renderDetail(view.mode === 'board' ? el('detailCard') : el('detail'));
+    }
     else if (m.command === 'detail') {
       state.detailTicket = m.ticket || null;
+      // Drop history loaded for a different ticket so it can't bleed across.
+      if (!m.ticket || (state.detailHistory && state.detailHistory.id !== m.ticket.id)) {
+        state.detailHistory = null;
+      }
+
       if (view.mode === 'board') {
         if (state.detailTicket) {
           renderDetail(el('detailCard'));

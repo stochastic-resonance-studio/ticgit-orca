@@ -12,6 +12,7 @@ export type InboundMessage =
   | { command: "reloadView" } // the error state's Reload button (ticket `4e03a0`)
   | { command: "focus" } // the page regained focus (bridge.js)
   | { command: "copyId"; id: string } // ticket `b31e9a`
+  | { command: "history"; id: string } // ticket `6c4b6d`
   | { command: "show"; id: string }
   | { command: "closeDetail" }
   | { command: "setState"; id: string; state: string; confirm: string } // `confirm` is a blocked-card warning, or ""
@@ -73,6 +74,8 @@ export function parseInbound(raw: unknown): InboundMessage | null {
       return { command: f.command };
     case "copyId":
       return id ? { command: "copyId", id } : null;
+    case "history": // ticket `6c4b6d`
+      return id ? { command: "history", id } : null;
     case "show":
       return isString(f.id) && f.id !== "" ? { command: "show", id: f.id } : null;
     // Single-field writes: each needs a ticket id; the value-carrying ones

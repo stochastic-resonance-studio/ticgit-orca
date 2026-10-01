@@ -81,3 +81,30 @@ export function parseTicketList(text: string): Ticket[] {
 export function countOpen(tickets: readonly Ticket[]): number {
   return tickets.filter((t) => t.status === "open").length;
 }
+
+/** One change log entry from `ti history` (ticket `6c4b6d`). */
+export interface HistoryEntry {
+  field: string;
+  value: string;
+  operation: string;
+  email: string;
+  at: string;
+}
+
+function parseHistoryEntry(raw: any): HistoryEntry {
+  return {
+    field: str(raw?.field),
+    value: str(raw?.value),
+    operation: str(raw?.operation),
+    email: str(raw?.email),
+    at: str(raw?.at),
+  };
+}
+
+/** Parse change log entries from `ti history --json` (ticket `6c4b6d`). */
+export function parseHistory(text: string): HistoryEntry[] {
+  const raw = JSON.parse(text);
+  if (!Array.isArray(raw)) throw new Error("expected a JSON array from `ti history`");
+  return raw.map(parseHistoryEntry);
+}
+

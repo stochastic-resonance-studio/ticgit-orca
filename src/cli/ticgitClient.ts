@@ -4,7 +4,8 @@ import { join } from "node:path";
 import type { CommandResult, CommandRunner } from "./commandRunner";
 import { TicgitException } from "./ticgitException";
 import { parseSavedViews, type SavedView } from "./savedViews";
-import { parseTicketJson, parseTicketList, type Ticket } from "./types";
+import { parseHistory, parseTicketJson, parseTicketList, type HistoryEntry, type Ticket } from "./types";
+
 
 /** The `ti list` dimensions a saved view can round-trip; blank means unset. */
 export interface ViewFilters {
@@ -71,6 +72,13 @@ export class TicgitClient {
     const res = await this.exec(["views"]);
     return parseSavedViews(res.stdout);
   }
+
+  /** Ticket change history log (ticket `6c4b6d`). */
+  async history(id: string): Promise<HistoryEntry[]> {
+    const res = await this.exec(["history", "--ticket", id, "--json"]);
+    return parseHistory(res.stdout);
+  }
+
 
   /**
    * The Root's `git config user.email` (the Me filter), or "" when unset or

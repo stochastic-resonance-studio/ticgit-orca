@@ -6,6 +6,9 @@ import { messageText, successText, syncErrorText, writeErrorText, type Message, 
 import type { NotificationAction, NotificationLevel, Notifications } from "./notifications";
 import { initialState, reduce, type Action, type TicgitState } from "./state";
 
+export type RunResult<T> = { ok: true; value: T } | { ok: false; error: string };
+
+
 export interface ServiceDeps {
   runner: CommandRunner;
   /** Resolved on every load; null when `ti` cannot be found. */
@@ -68,6 +71,25 @@ export class TicgitService {
       return null;
     }
   }
+
+  /**
+   * Runs an operation against the active Root without queuing behind inflight or reloading (ticket `6c4b6d`).
+   */
+  async run<T>(op: (client: TicgitClient) => Promise<T>): Promise<RunResult<T>> {
+    const target = await this.target();
+    if (target.kind === "restricted") return { ok: false, error: "The workspace is not trusted." };
+    if (target.kind === "noRoot") return { ok: false, error: "No repository is open." };
+    if (target.kind === "noBinary") return { ok: false, error: "`ti` was not found." };
+    try {
+      const value = await op(target.client);
+      return { ok: true, value };
+    } catch (e) {
+      if (isSpawnMissing(e)) return { ok: false, error: "`ti` was not found." };
+      const error = e instanceof Error ? e.message : String(e);
+      return { ok: false, error };
+    }
+  }
+
 
   /**
    * Runs `ti next` against the active Root, returning the picked ticket or null when none is eligible.
