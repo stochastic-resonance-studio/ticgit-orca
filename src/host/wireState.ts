@@ -62,51 +62,37 @@ export function detailMessage(ticket: Ticket | null) {
   return { command: "detail", ticket: ticket === null ? null : wireTicket(ticket) };
 }
 
+/** A result as the page reads it: the value (or its empty stand-in) and an error string, "" on success. */
+function outcome<T>(result: RunResult<T>, empty: T): { value: T; error: string } {
+  return result.ok ? { value: result.value, error: "" } : { value: empty, error: result.error };
+}
+
 /** The ticket change history for the drawer (ticket `6c4b6d`). */
 export function historyMessage(id: string, result: RunResult<HistoryEntry[]>) {
-  return {
-    command: "history",
-    id,
-    entries: result.ok ? result.value : [],
-    error: result.ok ? "" : result.error,
-  };
+  const { value, error } = outcome(result, []);
+  return { command: "history", id, entries: value, error };
 }
 
 /** Repository ticket statistics message (ticket `d449a1`). */
 export function statsMessage(result: RunResult<Stats>) {
-  return {
-    command: "stats",
-    stats: result.ok ? result.value : null,
-    error: result.ok ? "" : result.error,
-  };
+  const { value, error } = outcome<Stats | null>(result, null);
+  return { command: "stats", stats: value, error };
 }
 
 /** Users mailmap message (ticket `b77885`). */
 export function usersMessage(result: RunResult<Record<string, string[]>>) {
-  return {
-    command: "users",
-    users: result.ok ? result.value : {},
-    error: result.ok ? "" : result.error,
-  };
+  const { value, error } = outcome(result, {});
+  return { command: "users", users: value, error };
+}
+
+/** A panel's raw `ti` text, as a list or a single item; `command` names the page handler. */
+function textMessage(command: string, kind: "list" | "show", result: RunResult<string>) {
+  const { value, error } = outcome(result, "");
+  return { command, kind, text: value, error };
 }
 
 /** Writeup text message (ticket `b4c4f4`). */
-export function writeupMessage(kind: "list" | "show", result: RunResult<string>) {
-  return {
-    command: "writeupText",
-    kind,
-    text: result.ok ? result.value : "",
-    error: result.ok ? "" : result.error,
-  };
-}
+export const writeupMessage = (kind: "list" | "show", result: RunResult<string>) => textMessage("writeupText", kind, result);
 
 /** Code review data message (ticket `7d6ec6`). */
-export function reviewMessage(kind: "list" | "show", result: RunResult<string>) {
-  return {
-    command: "reviewData",
-    kind,
-    text: result.ok ? result.value : "",
-    error: result.ok ? "" : result.error,
-  };
-}
-
+export const reviewMessage = (kind: "list" | "show", result: RunResult<string>) => textMessage("reviewData", kind, result);

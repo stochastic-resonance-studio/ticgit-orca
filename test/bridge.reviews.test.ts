@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { TicgitClient } from "../src/cli/ticgitClient";
 import { parseInbound } from "../src/host/inbound";
@@ -323,6 +324,7 @@ describe("parseInbound review commands (ticket 7d6ec6)", () => {
       }),
     ).toEqual({
       command: "reviewNew",
+      all: false,
       ticket: "a5ced6",
       title: "My Review",
       reviewers: ["a@x.io", "b@x.io"],
@@ -334,6 +336,7 @@ describe("parseInbound review commands (ticket 7d6ec6)", () => {
       }),
     ).toEqual({
       command: "reviewNew",
+      all: false,
       ticket: null,
       title: null,
       reviewers: [],
@@ -788,5 +791,13 @@ describe("review messages through webview bridge (ticket 7d6ec6)", () => {
       (i) => i.args[0] === "list" && i.args.includes("--all") && i.args.includes("--subissues"),
     );
     expect(ticketListInvocations).toEqual([]);
+  });
+});
+
+describe("page request-changes without a comment", () => {
+  const js = readFileSync(new URL("../media/ticgit.js", import.meta.url), "utf8");
+
+  it("shows an error in the panel instead of silently ignoring the click", () => {
+    expect(js).toContain("Request changes needs a comment.");
   });
 });

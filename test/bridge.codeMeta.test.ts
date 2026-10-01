@@ -20,7 +20,7 @@ function tiScript(shownJson = showJson, writeReply: Reply = ok("")) {
   };
 }
 
-describe("Ticket code and meta parsing (ticket `89bcec`)", () => {
+describe("Ticket code and meta parsing", () => {
   it("parses code URI and meta entries from JSON", () => {
     const raw = {
       ...JSON.parse(showJson),
@@ -72,7 +72,7 @@ describe("Ticket code and meta parsing (ticket `89bcec`)", () => {
   });
 });
 
-describe("TicgitClient code and meta operations (ticket `89bcec`)", () => {
+describe("TicgitClient code and meta operations", () => {
   it("setCode sets a URI and clears when blank", async () => {
     const invocations: { args: string[] }[] = [];
     const client = new TicgitClient(
@@ -151,7 +151,7 @@ describe("TicgitClient code and meta operations (ticket `89bcec`)", () => {
   });
 });
 
-describe("Inbound message parsing for setCode and setMeta (ticket `89bcec`)", () => {
+describe("Inbound message parsing for setCode and setMeta", () => {
   it("parses setCode with code or value property, trimming whitespace", () => {
     expect(parseInbound({ command: "setCode", id: ID, code: "https://h/p:main" })).toEqual({
       command: "setCode",
@@ -211,7 +211,7 @@ describe("Inbound message parsing for setCode and setMeta (ticket `89bcec`)", ()
   });
 });
 
-describe("Bridge execution for setCode and setMeta (ticket `89bcec`)", () => {
+describe("Bridge execution for setCode and setMeta", () => {
   it("setCode with URI runs ti code with URI and refreshes", async () => {
     const h = createHarness({ script: tiScript() });
 

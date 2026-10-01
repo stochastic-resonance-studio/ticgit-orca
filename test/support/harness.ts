@@ -26,6 +26,8 @@ export interface HarnessOptions {
   settings?: Record<string, unknown>;
   /** What the user answers to a modal confirmation: true = accepts (default false = cancels). */
   confirmAnswer?: boolean;
+  /** The clipboard rejects every write. */
+  clipboardFails?: boolean;
   /** Whether the Root holds `ti`'s metadata store (CONTEXT.md: Initialized; default true). */
   initialized?: boolean | ((root: string) => boolean);
   /** No webview is attached at first (sidebar never opened); `showView()` attaches it. */
@@ -107,7 +109,12 @@ function assemble<R extends CommandRunner>(opts: HarnessOptions, runner: R) {
       const init = opts.initialized ?? true;
       return Promise.resolve(typeof init === "function" ? init(root) : init);
     },
-    clipboard: { writeText: async (t) => void copied.push(t) },
+    clipboard: {
+      writeText: async (t) => {
+        if (opts.clipboardFails) throw new Error("clipboard unavailable");
+        copied.push(t);
+      },
+    },
   };
   const host = createTicgitHost({ runner, env });
 

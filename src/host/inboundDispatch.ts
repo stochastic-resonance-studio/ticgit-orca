@@ -5,7 +5,8 @@ import type { DrawerTracker } from "./drawerTracker";
 import type { HostEnv } from "./hostEnv";
 import type { InboundMessage } from "./inbound";
 import type { WebviewPort } from "./webviewPort";
-import { historyMessage, reviewMessage, statsMessage, usersMessage, writeupMessage } from "./wireState";
+import { dispatchPanel, isPanelMessage } from "./panels";
+import { historyMessage, statsMessage } from "./wireState";
 
 
 /** What handling a page message can touch: the service, the page itself and the host's own actions. */
@@ -30,6 +31,7 @@ export const newTicketMessage = { command: "newTicket" } as const;
 /** Runs one validated page message: every command maps to a service operation or a host action. */
 export function dispatchInbound(msg: InboundMessage, ctx: DispatchContext): void {
   const { service, webview, env, drawer, onWork } = ctx;
+  if (isPanelMessage(msg)) return dispatchPanel(msg, { service, webview, onWork });
   switch (msg.command) {
     case "ready": { // page booted: deliver settings and initial state now, then load
       drawer.close(); // a rebuilt page starts with its drawer closed
@@ -53,8 +55,14 @@ export function dispatchInbound(msg: InboundMessage, ctx: DispatchContext): void
     case "focus": // the page regained focus (bridge.js)
       ctx.refreshOnFocus();
       break;
-    case "copyId": // ticket `b31e9a`
-      void env.clipboard.writeText(msg.id);
+    case "copyId": // ticket `b31e9a`; the page confirms only once the clipboard took it
+      onWork(
+        env.clipboard.writeText(msg.id).then(
+          () => void webview.postMessage({ command: "copied", id: msg.id }),
+          () =>
+            env.notifications.show({ level: "error", message: "Could not copy the Ticket id to the clipboard.", actions: [] }),
+        ),
+      );
       break;
     case "history": // ticket `6c4b6d`
       onWork(
@@ -63,182 +71,6 @@ export function dispatchInbound(msg: InboundMessage, ctx: DispatchContext): void
       break;
     case "stats": // ticket `d449a1`
       onWork(service.run((c) => c.stats()).then((r) => void webview.postMessage(statsMessage(r))));
-      break;
-    case "usersList": // ticket `b77885`
-      onWork(service.run((c) => c.users()).then((r) => void webview.postMessage(usersMessage(r))));
-      break;
-    case "usersAdd": // ticket `b77885`
-      onWork(
-        service
-          .run(async (c) => {
-            await c.usersAdd(msg.nick, msg.email);
-            return c.users();
-          })
-          .then((r) => void webview.postMessage(usersMessage(r))),
-      );
-      break;
-    case "usersRemove": // ticket `b77885`
-      onWork(
-        service
-          .run(async (c) => {
-            await c.usersRemove(msg.nick, msg.email ?? undefined);
-            return c.users();
-          })
-          .then((r) => void webview.postMessage(usersMessage(r))),
-      );
-      break;
-    case "writeupList": // ticket `b4c4f4`
-      onWork(
-        service
-          .run((c) => c.writeupList(msg.all))
-          .then((r) => void webview.postMessage(writeupMessage("list", r))),
-      );
-      break;
-    case "writeupShow": // ticket `b4c4f4`
-      onWork(
-        service
-          .run((c) => c.writeupShow(msg.id))
-          .then((r) => void webview.postMessage(writeupMessage("show", r))),
-      );
-      break;
-    case "writeupNew": // ticket `b4c4f4`
-      onWork(
-        service
-          .run(async (c) => {
-            await c.writeupNew(msg.title, msg.body, msg.tags);
-            return c.writeupList(false);
-          })
-          .then((r) => void webview.postMessage(writeupMessage("list", r))),
-      );
-      break;
-    case "writeupEdit": // ticket `b4c4f4`
-      onWork(
-        service
-          .run(async (c) => {
-            await c.writeupEdit(msg.id, msg.body);
-            return c.writeupShow(msg.id);
-          })
-          .then((r) => void webview.postMessage(writeupMessage("show", r))),
-      );
-      break;
-    case "writeupPromote": // ticket `b4c4f4`
-      onWork(
-        service
-          .run(async (c) => {
-            await c.writeupPromote(msg.id);
-            return c.writeupList(false);
-          })
-          .then(async (r) => {
-            if (r.ok) {
-              await service.refresh();
-            }
-            void webview.postMessage(writeupMessage("list", r));
-          }),
-      );
-      break;
-    case "writeupClose": // ticket `b4c4f4`
-      onWork(
-        service
-          .run(async (c) => {
-            await c.writeupClose(msg.id);
-            return c.writeupList(false);
-          })
-          .then((r) => void webview.postMessage(writeupMessage("list", r))),
-      );
-      break;
-    case "writeupLink": // ticket `b4c4f4`
-      onWork(
-        service
-          .run(async (c) => {
-            await c.writeupLink(msg.writeup, msg.ticket);
-            return c.writeupList(false);
-          })
-          .then((r) => void webview.postMessage(writeupMessage("list", r))),
-      );
-      break;
-    case "writeupUnlink": // ticket `b4c4f4`
-      onWork(
-        service
-          .run(async (c) => {
-            await c.writeupUnlink(msg.writeup, msg.ticket);
-            return c.writeupList(false);
-          })
-          .then((r) => void webview.postMessage(writeupMessage("list", r))),
-      );
-      break;
-    case "reviewList": // ticket `7d6ec6`
-      onWork(
-        service
-          .run((c) => c.reviewList(msg.all))
-          .then((r) => void webview.postMessage(reviewMessage("list", r))),
-      );
-      break;
-    case "reviewShow": // ticket `7d6ec6`
-      onWork(
-        service
-          .run((c) => c.reviewShow(msg.review ?? undefined))
-          .then((r) => void webview.postMessage(reviewMessage("show", r))),
-      );
-      break;
-    case "reviewNew": // ticket `7d6ec6`
-      onWork(
-        service
-          .run(async (c) => {
-            await c.reviewNew({ ticket: msg.ticket ?? undefined, title: msg.title ?? undefined, reviewers: msg.reviewers });
-            return c.reviewList(false);
-          })
-          .then((r) => void webview.postMessage(reviewMessage("list", r))),
-      );
-      break;
-    case "reviewAddReviewer": // ticket `7d6ec6`
-      onWork(
-        service
-          .run(async (c) => {
-            await c.reviewAddReviewer(msg.review, msg.email);
-            return c.reviewShow(msg.review);
-          })
-          .then((r) => void webview.postMessage(reviewMessage("show", r))),
-      );
-      break;
-    case "reviewComment": // ticket `7d6ec6`
-      onWork(
-        service
-          .run(async (c) => {
-            await c.reviewComment(msg.review, msg.body);
-            return c.reviewShow(msg.review);
-          })
-          .then((r) => void webview.postMessage(reviewMessage("show", r))),
-      );
-      break;
-    case "reviewApprove": // ticket `7d6ec6`
-      onWork(
-        service
-          .run(async (c) => {
-            await c.reviewApprove(msg.review);
-            return c.reviewShow(msg.review);
-          })
-          .then((r) => void webview.postMessage(reviewMessage("show", r))),
-      );
-      break;
-    case "reviewRequestChanges": // ticket `7d6ec6`
-      onWork(
-        service
-          .run(async (c) => {
-            await c.reviewRequestChanges(msg.review, msg.body);
-            return c.reviewShow(msg.review);
-          })
-          .then((r) => void webview.postMessage(reviewMessage("show", r))),
-      );
-      break;
-    case "reviewUpdate": // ticket `7d6ec6`
-      onWork(
-        service
-          .run(async (c) => {
-            await c.reviewUpdate(msg.review ?? undefined);
-            return c.reviewShow(msg.review ?? undefined);
-          })
-          .then((r) => void webview.postMessage(reviewMessage("show", r))),
-      );
       break;
     case "show": // open (or switch) the drawer; it then follows every reload
       drawer.open(msg.id);

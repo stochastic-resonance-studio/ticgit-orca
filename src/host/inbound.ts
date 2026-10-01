@@ -1,5 +1,7 @@
 import type { BatchChanges } from "../cli/batchEdit";
 import type { NewTicket, ViewFilters } from "../cli/ticgitClient";
+import { flag, isString, stringList, stringOrEmpty, trimmed } from "./fields";
+import { parsePanel, type PanelMessage } from "./panels";
 
 /**
  * Everything the page can ask of the host, validated and normalised (ids and values trimmed as
@@ -37,41 +39,11 @@ export type InboundMessage =
   | { command: "importLinear"; team: string | null; limit: number | null } // ticket `e1d31f`
   | { command: "setRoot"; root: string }
   | { command: "stats" } // ticket `d449a1`
-  | { command: "usersList" } // ticket `b77885`
-  | { command: "usersAdd"; nick: string; email: string } // ticket `b77885`
-  | { command: "usersRemove"; nick: string; email: string | null } // ticket `b77885`
-  | { command: "writeupList"; all: boolean } // ticket `b4c4f4`
-  | { command: "writeupShow"; id: string } // ticket `b4c4f4`
-  | { command: "writeupNew"; title: string; body: string; tags: string[] } // ticket `b4c4f4`
-  | { command: "writeupEdit"; id: string; body: string } // ticket `b4c4f4`
-  | { command: "writeupPromote"; id: string } // ticket `b4c4f4`
-  | { command: "writeupClose"; id: string } // ticket `b4c4f4`
-  | { command: "writeupLink"; writeup: string; ticket: string } // ticket `b4c4f4`
-  | { command: "writeupUnlink"; writeup: string; ticket: string } // ticket `b4c4f4`
-  | { command: "reviewList"; all: boolean } // ticket `7d6ec6`
-  | { command: "reviewShow"; review: string | null } // ticket `7d6ec6`
-  | { command: "reviewUpdate"; review: string | null } // ticket `7d6ec6`
-  | { command: "reviewNew"; ticket: string | null; title: string | null; reviewers: string[] } // ticket `7d6ec6`
-  | { command: "reviewAddReviewer"; review: string; email: string } // ticket `7d6ec6`
-  | { command: "reviewComment"; review: string; body: string } // ticket `7d6ec6`
-  | { command: "reviewRequestChanges"; review: string; body: string } // ticket `7d6ec6`
-  | { command: "reviewApprove"; review: string } // ticket `7d6ec6`
+  | PanelMessage
   | { command: "openGitSetting" }
   | { command: "openTiSetting" }
   | { command: "manageTrust" };
 
-const isString = (v: unknown): v is string => typeof v === "string";
-const stringOrEmpty = (v: unknown): string => (isString(v) ? v : "");
-const trimmed = (v: unknown): string => stringOrEmpty(v).trim();
-const stringList = (v: unknown): string[] => {
-  if (Array.isArray(v)) {
-    return v.filter((s): s is string => typeof s === "string").map((s) => s.trim()).filter(Boolean);
-  }
-  return stringOrEmpty(v)
-    .split(",")
-    .map((s) => s.trim())
-    .filter(Boolean);
-};
 /** The trimmed string when the field is one (even blank), undefined when absent or not a string. */
 const presentTrimmed = (v: unknown): string | undefined => (isString(v) ? v.trim() : undefined);
 
@@ -95,82 +67,10 @@ export function parseInbound(raw: unknown): InboundMessage | null {
     case "sync":
     case "push":
     case "stats": // ticket `d449a1`
-    case "usersList": // ticket `b77885`
     case "openGitSetting":
     case "openTiSetting":
     case "manageTrust":
       return { command: f.command };
-    case "usersAdd": { // ticket `b77885`
-      const nick = trimmed(f.nick);
-      const email = trimmed(f.email);
-      return nick && email ? { command: "usersAdd", nick, email } : null;
-    }
-    case "usersRemove": { // ticket `b77885`
-      const nick = trimmed(f.nick);
-      const email = trimmed(f.email) || null;
-      return nick ? { command: "usersRemove", nick, email } : null;
-    }
-    case "writeupList": { // ticket `b4c4f4`
-      const all = f.all === true || f.all === "true";
-      return { command: "writeupList", all };
-    }
-    case "writeupShow": // ticket `b4c4f4`
-      return id ? { command: "writeupShow", id } : null;
-    case "writeupNew": { // ticket `b4c4f4`
-      const title = trimmed(f.title);
-      if (!title) return null;
-      return { command: "writeupNew", title, body: stringOrEmpty(f.body), tags: stringList(f.tags) };
-    }
-    case "writeupEdit": { // ticket `b4c4f4`
-      const body = stringOrEmpty(f.body);
-      return id && body.trim() ? { command: "writeupEdit", id, body } : null;
-    }
-    case "writeupPromote": // ticket `b4c4f4`
-      return id ? { command: "writeupPromote", id } : null;
-    case "writeupClose": // ticket `b4c4f4`
-      return id ? { command: "writeupClose", id } : null;
-    case "writeupLink": { // ticket `b4c4f4`
-      const writeup = trimmed(f.writeup);
-      const ticket = trimmed(f.ticket);
-      return writeup && ticket ? { command: "writeupLink", writeup, ticket } : null;
-    }
-    case "writeupUnlink": { // ticket `b4c4f4`
-      const writeup = trimmed(f.writeup);
-      const ticket = trimmed(f.ticket);
-      return writeup && ticket ? { command: "writeupUnlink", writeup, ticket } : null;
-    }
-    case "reviewList": // ticket `7d6ec6`
-      return { command: "reviewList", all: f.all === true || f.all === "true" };
-    case "reviewShow": // ticket `7d6ec6`
-      return { command: "reviewShow", review: trimmed(f.review) || null };
-    case "reviewUpdate": // ticket `7d6ec6`
-      return { command: "reviewUpdate", review: trimmed(f.review) || null };
-    case "reviewNew": // ticket `7d6ec6`
-      return {
-        command: "reviewNew",
-        ticket: trimmed(f.ticket) || null,
-        title: trimmed(f.title) || null,
-        reviewers: stringList(f.reviewers),
-      };
-    case "reviewAddReviewer": { // ticket `7d6ec6`
-      const review = trimmed(f.review);
-      const email = trimmed(f.email);
-      return review && email ? { command: "reviewAddReviewer", review, email } : null;
-    }
-    case "reviewComment": { // ticket `7d6ec6`
-      const review = trimmed(f.review);
-      const body = trimmed(f.body);
-      return review && body ? { command: "reviewComment", review, body } : null;
-    }
-    case "reviewRequestChanges": { // ticket `7d6ec6`
-      const review = trimmed(f.review);
-      const body = trimmed(f.body);
-      return review && body ? { command: "reviewRequestChanges", review, body } : null;
-    }
-    case "reviewApprove": { // ticket `7d6ec6`
-      const review = trimmed(f.review);
-      return review ? { command: "reviewApprove", review } : null;
-    }
     case "importGh": // ticket `e1d31f`
       return { command: "importGh", repo: trimmed(f.repo) || null };
     case "importLinear": { // ticket `e1d31f`
@@ -253,6 +153,6 @@ export function parseInbound(raw: unknown): InboundMessage | null {
     case "setRoot":
       return isString(f.root) ? { command: "setRoot", root: f.root } : null;
     default:
-      return null;
+      return parsePanel(f);
   }
 }

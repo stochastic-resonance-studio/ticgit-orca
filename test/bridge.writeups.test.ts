@@ -6,7 +6,7 @@ import { writeupMessage } from "../src/host/wireState";
 import { createHarness, DEFAULT_TI } from "./support/harness";
 import { fail, ok, type Invocation, type Reply } from "./support/fakeCommandRunner";
 
-describe("TicgitClient writeup methods (ticket `b4c4f4`)", () => {
+describe("TicgitClient writeup methods", () => {
   it("writeupList(false) runs ['writeup', 'list']", async () => {
     let capturedArgs: string[] = [];
     const client = new TicgitClient(
@@ -249,7 +249,7 @@ describe("TicgitClient writeup methods (ticket `b4c4f4`)", () => {
   });
 });
 
-describe("parseInbound writeup commands (ticket `b4c4f4`)", () => {
+describe("parseInbound writeup commands", () => {
   it("parses writeupList command with all boolean", () => {
     expect(parseInbound({ command: "writeupList" })).toEqual({ command: "writeupList", all: false });
     expect(parseInbound({ command: "writeupList", all: false })).toEqual({ command: "writeupList", all: false });
@@ -259,7 +259,8 @@ describe("parseInbound writeup commands (ticket `b4c4f4`)", () => {
   });
 
   it("parses writeupShow command with id", () => {
-    expect(parseInbound({ command: "writeupShow", id: " 55e37a " })).toEqual({ command: "writeupShow", id: "55e37a" });
+    expect(parseInbound({ command: "writeupShow", id: " 55e37a " })).toEqual({ command: "writeupShow",
+      all: false, id: "55e37a" });
     expect(parseInbound({ command: "writeupShow", id: "" })).toBeNull();
     expect(parseInbound({ command: "writeupShow", id: "   " })).toBeNull();
     expect(parseInbound({ command: "writeupShow" })).toBeNull();
@@ -275,6 +276,7 @@ describe("parseInbound writeup commands (ticket `b4c4f4`)", () => {
       }),
     ).toEqual({
       command: "writeupNew",
+      all: false,
       title: "My Title",
       body: "line 1\nline 2",
       tags: ["tag1", "tag2", "tag3"],
@@ -287,6 +289,7 @@ describe("parseInbound writeup commands (ticket `b4c4f4`)", () => {
       }),
     ).toEqual({
       command: "writeupNew",
+      all: false,
       title: "My Title",
       body: "",
       tags: [],
@@ -302,6 +305,7 @@ describe("parseInbound writeup commands (ticket `b4c4f4`)", () => {
   it("parses writeupEdit command with id and non-blank body", () => {
     expect(parseInbound({ command: "writeupEdit", id: " 55e37a ", body: "  new version text  " })).toEqual({
       command: "writeupEdit",
+      all: false,
       id: "55e37a",
       body: "  new version text  ",
     });
@@ -318,12 +322,14 @@ describe("parseInbound writeup commands (ticket `b4c4f4`)", () => {
   it("parses writeupPromote and writeupClose commands", () => {
     expect(parseInbound({ command: "writeupPromote", id: " 55e37a " })).toEqual({
       command: "writeupPromote",
+      all: false,
       id: "55e37a",
     });
     expect(parseInbound({ command: "writeupPromote", id: "" })).toBeNull();
 
     expect(parseInbound({ command: "writeupClose", id: " 55e37a " })).toEqual({
       command: "writeupClose",
+      all: false,
       id: "55e37a",
     });
     expect(parseInbound({ command: "writeupClose", id: "" })).toBeNull();
@@ -332,6 +338,7 @@ describe("parseInbound writeup commands (ticket `b4c4f4`)", () => {
   it("parses writeupLink and writeupUnlink commands", () => {
     expect(parseInbound({ command: "writeupLink", writeup: "  55e37a  ", ticket: "  123456  " })).toEqual({
       command: "writeupLink",
+      all: false,
       writeup: "55e37a",
       ticket: "123456",
     });
@@ -340,6 +347,7 @@ describe("parseInbound writeup commands (ticket `b4c4f4`)", () => {
 
     expect(parseInbound({ command: "writeupUnlink", writeup: "  55e37a  ", ticket: "  123456  " })).toEqual({
       command: "writeupUnlink",
+      all: false,
       writeup: "55e37a",
       ticket: "123456",
     });
@@ -348,7 +356,7 @@ describe("parseInbound writeup commands (ticket `b4c4f4`)", () => {
   });
 });
 
-describe("writeupMessage helper (ticket `b4c4f4`)", () => {
+describe("writeupMessage helper", () => {
   it("formats successful RunResult with text and empty error", () => {
     expect(writeupMessage("list", { ok: true, value: "writeup list output" })).toEqual({
       command: "writeupText",
@@ -382,7 +390,7 @@ describe("writeupMessage helper (ticket `b4c4f4`)", () => {
   });
 });
 
-describe("writeups messages through webview bridge (ticket `b4c4f4`)", () => {
+describe("writeups messages through webview bridge", () => {
   const sampleList = "55e37a open   -   1      v0 W1\n";
   const sampleShow = "# Writeup: W1\n- Id: 55e37a\n";
 

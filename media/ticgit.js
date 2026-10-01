@@ -1,5 +1,6 @@
 (function () {
   function post(msg) { if (window.__ticgitPost) window.__ticgitPost(JSON.stringify(msg)); }
+  var copyAnchor = null; // the id badge last double-clicked, awaiting the host's 'copied' ack
   function showCopyToast(anchor) {
     var tip = document.getElementById('copyToast');
     if (!tip) { tip = document.createElement('div'); tip.id = 'copyToast'; tip.className = 'copy-toast'; document.body.appendChild(tip); }
@@ -1624,6 +1625,7 @@
 
   // --- writeups (ti writeup — raw text) ---
   var writeupTrap = null;
+  function wuAll() { return el('wuAll').checked ? 'true' : 'false'; } // the list the page is showing; writes answer with the same one
   function showWriteups() {
     restoreFocusTo = document.activeElement;
     el('wuList').textContent = 'Loading…'; el('wuShowOut').textContent = '';
@@ -1631,7 +1633,7 @@
     el('wuId').value = ''; el('wuEditBody').value = ''; el('wuLinkTicket').value = '';
     var ov = el('writeupOverlay'); ov.classList.remove('hidden');
     writeupTrap = trapFocus(ov); el('wuTitle').focus();
-    post({ command: 'writeupList', all: el('wuAll').checked ? 'true' : 'false' });
+    post({ command: 'writeupList', all: wuAll() });
   }
   function hideWriteups() {
     var ov = el('writeupOverlay'); ov.classList.add('hidden');
@@ -1642,6 +1644,7 @@
 
   // --- code reviews (ti review — JSON list/show; ticket `7d6ec6`) ---
   var reviewTrap = null;
+  function rvAll() { return el('rvAll').checked ? 'true' : 'false'; }
   function showReviews() {
     restoreFocusTo = document.activeElement;
     el('rvList').textContent = 'Loading…'; el('rvShowOut').textContent = '';
@@ -1649,7 +1652,7 @@
     el('rvId').value = ''; el('rvReviewer').value = ''; el('rvBody').value = '';
     var ov = el('reviewOverlay'); ov.classList.remove('hidden');
     reviewTrap = trapFocus(ov); el('rvId').focus();
-    post({ command: 'reviewList', all: el('rvAll').checked ? 'true' : 'false' });
+    post({ command: 'reviewList', all: rvAll() });
   }
   function hideReviews() {
     var ov = el('reviewOverlay'); ov.classList.add('hidden');
@@ -1697,8 +1700,8 @@
     renderBanner(); renderRoots(); renderStatusSeg(); renderViewSeg(); renderToolbarHints(); renderFacets(); renderFilterBadge(); renderMineToggle(); renderSubtreeCrumb();
     // When the repo isn't initialized, show the Initialize TicGit empty state (ticket `692da4`).
     var notInit = !!state.activeRoot && !state.binaryMissing && !state.initialized;
-    el('notReady').classList.toggle('hidden', !notInit);
-    el('toolbar').classList.toggle('not-ready', notInit);
+    el('notInitialized').classList.toggle('hidden', !notInit);
+    el('toolbar').classList.toggle('not-initialized', notInit);
     if (notInit) {
       el('layout').classList.add('hidden');
       el('board').classList.add('hidden');
@@ -1780,6 +1783,7 @@
       else if (m.kind === 'show') el('rvShowOut').textContent = prettyOrRaw(m.text || '');
       else renderReviewList(m.text || '[]');
     }
+    else if (m.command === 'copied') { if (copyAnchor && document.body.contains(copyAnchor)) showCopyToast(copyAnchor); copyAnchor = null; }
     else if (m.command === 'newTicket') openCreate(); // the New Ticket palette command / toolbar button
     else if (m.command === 'goto') gotoTicket(m.id);
     else if (m.command === 'history') {
@@ -1898,33 +1902,33 @@
     el('btnWriteups').onclick = function () { closePop(); showWriteups(); };
     el('wuCloseBtn').onclick = function () { hideWriteups(); };
     el('writeupOverlay').addEventListener('click', function (e) { if (e.target === el('writeupOverlay')) hideWriteups(); });
-    el('wuAll').onchange = function () { post({ command: 'writeupList', all: el('wuAll').checked ? 'true' : 'false' }); };
+    el('wuAll').onchange = function () { post({ command: 'writeupList', all: wuAll() }); };
     el('wuNew').onclick = function () {
       var title = el('wuTitle').value.trim();
-      if (title) post({ command: 'writeupNew', title: title, body: el('wuBody').value, tags: el('wuTags').value.trim() });
+      if (title) post({ command: 'writeupNew', title: title, body: el('wuBody').value, tags: el('wuTags').value.trim(), all: wuAll() });
     };
-    el('wuShow').onclick = function () { var id = el('wuId').value.trim(); if (id) post({ command: 'writeupShow', id: id }); };
-    el('wuPromote').onclick = function () { var id = el('wuId').value.trim(); if (id) post({ command: 'writeupPromote', id: id }); };
-    el('wuCloseW').onclick = function () { var id = el('wuId').value.trim(); if (id) post({ command: 'writeupClose', id: id }); };
+    el('wuShow').onclick = function () { var id = el('wuId').value.trim(); if (id) post({ command: 'writeupShow', id: id, all: wuAll() }); };
+    el('wuPromote').onclick = function () { var id = el('wuId').value.trim(); if (id) post({ command: 'writeupPromote', id: id, all: wuAll() }); };
+    el('wuCloseW').onclick = function () { var id = el('wuId').value.trim(); if (id) post({ command: 'writeupClose', id: id, all: wuAll() }); };
     el('wuEdit').onclick = function () {
       var id = el('wuId').value.trim(), body = el('wuEditBody').value;
-      if (id && body.trim()) post({ command: 'writeupEdit', id: id, body: body });
+      if (id && body.trim()) post({ command: 'writeupEdit', id: id, body: body, all: wuAll() });
     };
     el('wuLink').onclick = function () {
       var w = el('wuId').value.trim(), t = el('wuLinkTicket').value.trim();
-      if (w && t) post({ command: 'writeupLink', writeup: w, ticket: t });
+      if (w && t) post({ command: 'writeupLink', writeup: w, ticket: t, all: wuAll() });
     };
     el('wuUnlink').onclick = function () {
       var w = el('wuId').value.trim(), t = el('wuLinkTicket').value.trim();
-      if (w && t) post({ command: 'writeupUnlink', writeup: w, ticket: t });
+      if (w && t) post({ command: 'writeupUnlink', writeup: w, ticket: t, all: wuAll() });
     };
     // Reviews panel (ticket `7d6ec6`)
     el('btnReviews').onclick = function () { closePop(); showReviews(); };
     el('rvCloseBtn').onclick = function () { hideReviews(); };
     el('reviewOverlay').addEventListener('click', function (e) { if (e.target === el('reviewOverlay')) hideReviews(); });
-    el('rvAll').onchange = function () { post({ command: 'reviewList', all: el('rvAll').checked ? 'true' : 'false' }); };
+    el('rvAll').onchange = function () { post({ command: 'reviewList', all: rvAll() }); };
     el('rvNew').onclick = function () {
-      post({ command: 'reviewNew', ticket: el('rvNewTicket').value.trim(), reviewers: el('rvNewReviewers').value.trim() });
+      post({ command: 'reviewNew', ticket: el('rvNewTicket').value.trim(), reviewers: el('rvNewReviewers').value.trim(), all: rvAll() });
     };
     el('rvShow').onclick = function () { post({ command: 'reviewShow', review: el('rvId').value.trim() }); };
     el('rvUpdate').onclick = function () { post({ command: 'reviewUpdate', review: el('rvId').value.trim() }); };
@@ -1939,7 +1943,9 @@
     };
     el('rvReqChanges').onclick = function () {
       var r = el('rvId').value.trim(), b = el('rvBody').value.trim();
-      if (r && b) post({ command: 'reviewRequestChanges', review: r, body: b });
+      if (!r) return;
+      if (!b) { el('rvShowOut').textContent = 'Error: Request changes needs a comment.'; el('rvBody').focus(); return; }
+      post({ command: 'reviewRequestChanges', review: r, body: b });
     };
     el('btnSync').onclick = function () { closePop(); post({ command: 'sync' }); };
     el('btnPush').onclick = function () { closePop(); post({ command: 'push' }); };
@@ -2010,7 +2016,7 @@
       if (!n) return;
       e.preventDefault(); e.stopPropagation();
       var id = n.getAttribute('data-copy');
-      if (id) { post({ command: 'copyId', id: id }); showCopyToast(n); }
+      if (id) { copyAnchor = n; post({ command: 'copyId', id: id }); }
     });
     document.addEventListener('mousemove', onBoardMouseMove);
     document.addEventListener('mouseup', onBoardMouseUp);

@@ -24,7 +24,7 @@ function script(opts: ScriptOpts = {}) {
   };
 }
 
-describe("TicgitClient import methods (ticket `e1d31f`)", () => {
+describe("TicgitClient import methods", () => {
   function createClient(onRun: (args: string[]) => void) {
     return new TicgitClient(
       {
@@ -88,7 +88,7 @@ describe("TicgitClient import methods (ticket `e1d31f`)", () => {
   });
 });
 
-describe("importLinear messages (ticket `e1d31f`)", () => {
+describe("importLinear messages", () => {
   it("provides success text for importLinear", () => {
     expect(successText("importLinear" as any)).toEqual({
       title: "Import complete",
@@ -104,7 +104,7 @@ describe("importLinear messages (ticket `e1d31f`)", () => {
   });
 });
 
-describe("parseInbound import commands (ticket `e1d31f`)", () => {
+describe("parseInbound import commands", () => {
   it("parses importGh with no repo as repo: null", () => {
     expect(parseInbound({ command: "importGh" })).toEqual({
       command: "importGh",
@@ -167,7 +167,7 @@ describe("parseInbound import commands (ticket `e1d31f`)", () => {
   );
 });
 
-describe("importGh and importLinear through webview bridge (ticket `e1d31f`)", () => {
+describe("importGh and importLinear through webview bridge", () => {
   it("runs `ti import gh` when repo is omitted or null", async () => {
     const h = createHarness({ script: script() });
 
@@ -245,7 +245,7 @@ describe("importGh and importLinear through webview bridge (ticket `e1d31f`)", (
   });
 });
 
-describe("page UI import overlay wiring (ticket `e1d31f`)", () => {
+describe("page UI import overlay wiring", () => {
   const html = readFileSync(new URL("../media/ticgit.body.html", import.meta.url), "utf8");
   const css = readFileSync(new URL("../media/ticgit.css", import.meta.url), "utf8");
   const js = readFileSync(new URL("../media/ticgit.js", import.meta.url), "utf8");

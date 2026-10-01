@@ -18,6 +18,7 @@ export interface TicgitState {
   readonly binaryMissing: boolean;
   /** The active Root holds `ti`'s metadata store; false shows the Initialize empty state. */
   readonly initialized: boolean;
+  /** Restricted Mode: the workspace is not trusted, so nothing is loaded. */
   readonly untrusted: boolean;
   readonly error: string;
   readonly loading: boolean;

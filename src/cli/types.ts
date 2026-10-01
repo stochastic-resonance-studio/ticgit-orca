@@ -37,14 +37,18 @@ const str = (v: unknown): string => (typeof v === "string" ? v : "");
 /** `ti` reports points as a JSON number (integers only); older fixtures carry a string. */
 const pointsText = (v: unknown): string => (typeof v === "number" ? String(v) : str(v));
 const strList = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : []);
-const strRecord = (v: unknown): Record<string, string> => {
+/** The entries of a JSON object whose values pass `keep`; anything that is not an object gives {}. */
+function recordOf<T>(v: unknown, keep: (val: unknown) => val is T): Record<string, T> {
   if (!v || typeof v !== "object" || Array.isArray(v)) return {};
-  const res: Record<string, string> = {};
+  const res: Record<string, T> = {};
   for (const [k, val] of Object.entries(v)) {
-    if (typeof val === "string") res[k] = val;
+    if (keep(val)) res[k] = val;
   }
   return res;
-};
+}
+const isStr = (v: unknown): v is string => typeof v === "string";
+const isNum = (v: unknown): v is number => typeof v === "number";
+const strRecord = (v: unknown) => recordOf(v, isStr);
 
 function parseStatus(v: unknown): TicketStatus {
   return v === "open" || v === "closed" ? v : "unknown";
@@ -117,7 +121,8 @@ function parseHistoryEntry(raw: any): HistoryEntry {
 export function parseHistory(text: string): HistoryEntry[] {
   const raw = JSON.parse(text);
   if (!Array.isArray(raw)) throw new Error("expected a JSON array from `ti history`");
-  return raw.map(parseHistoryEntry);
+  // Newest first, whatever order `ti` lists them in; the sort is stable, so ties keep `ti`'s order.
+  return raw.map(parseHistoryEntry).sort((a, b) => Date.parse(b.at) - Date.parse(a.at) || 0);
 }
 
 /**
@@ -137,16 +142,7 @@ export interface Stats {
 
 const num = (v: unknown): number => (typeof v === "number" ? v : 0);
 
-function parseCountMap(v: unknown): Record<string, number> {
-  if (!v || typeof v !== "object" || Array.isArray(v)) return {};
-  const res: Record<string, number> = {};
-  for (const [k, val] of Object.entries(v as Record<string, unknown>)) {
-    if (typeof val === "number") {
-      res[k] = val;
-    }
-  }
-  return res;
-}
+const parseCountMap = (v: unknown) => recordOf(v, isNum);
 
 /** Parse repository ticket statistics from `ti stats --json` (ticket `d449a1`). */
 export function parseStats(text: string): Stats {

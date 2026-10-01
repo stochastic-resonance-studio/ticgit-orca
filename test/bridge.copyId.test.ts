@@ -8,7 +8,7 @@ function script() {
   return (_inv: Invocation): Reply => ok("");
 }
 
-describe("copyId through the webview bridge (ticket `b31e9a`)", () => {
+describe("copyId through the webview bridge", () => {
   it("copies full ticket id to the clipboard", async () => {
     const h = createHarness({ script: script() });
 

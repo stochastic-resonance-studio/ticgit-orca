@@ -4,6 +4,7 @@ import { homedir, tmpdir } from "node:os";
 import { delimiter, dirname, join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { RealCommandRunner } from "../src/cli/commandRunner";
+import { isInitialized } from "../src/cli/initialized";
 import { createRealRunnerHarness } from "./support/harness";
 
 /**
@@ -198,6 +199,62 @@ describe.skipIf(ti === null || git === null)("bridge over a real ti in a temp gi
     expect(h.notifications()[0]).toMatchObject({ level: "warning", message: expect.stringContaining("Not a valid state") });
     expect(byTitle("Fix the lexer").state).toBe("review");
     expect(state().error).toBe("");
+  });
+
+  it("posts a ticket's history, newest first, in the shape the drawer reads", async () => {
+    await h.send({ command: "history", id: byTitle("Fix the lexer").id });
+
+    const msg = h.posted.filter((m) => m.command === "history").at(-1);
+    expect(msg.error).toBe("");
+    expect(msg.entries.length).toBeGreaterThan(0);
+    for (const e of msg.entries) {
+      expect(e).toEqual({
+        field: expect.any(String),
+        value: expect.any(String),
+        operation: expect.any(String),
+        email: EMAIL,
+        at: expect.stringMatching(/^\d{4}-\d\d-\d\dT/),
+      });
+    }
+    const times = msg.entries.map((e: any) => Date.parse(e.at));
+    expect(times).toEqual([...times].sort((a, b) => b - a));
+  });
+
+  it("posts the stats counters and breakdown maps", async () => {
+    await h.send({ command: "stats" });
+
+    const msg = h.posted.filter((m) => m.command === "stats").at(-1);
+    expect(msg.error).toBe("");
+    expect(msg.stats.total).toBe(state().tickets.length);
+    expect(msg.stats).toMatchObject({
+      open: expect.any(Number),
+      closed: expect.any(Number),
+      created7d: expect.any(Number),
+      closed7d: expect.any(Number),
+      withComments: expect.any(Number),
+      states: expect.any(Object),
+      tags: expect.any(Object),
+      assignees: expect.any(Object),
+    });
+  });
+
+  it("adds and removes a users mailmap entry", async () => {
+    await h.send({ command: "usersAdd", nick: "itnick", email: "it-nick@example.com" });
+    expect(h.posted.filter((m) => m.command === "users").at(-1)).toMatchObject({ error: "", users: { itnick: ["it-nick@example.com"] } });
+
+    await h.send({ command: "usersRemove", nick: "itnick", email: null });
+    const after = h.posted.filter((m) => m.command === "users").at(-1);
+    expect(after.error).toBe("");
+    expect(after.users.itnick).toBeUndefined();
+  });
+
+  it("sees the initialized repository as Initialized, and a fresh one as not", async () => {
+    expect(await isInitialized(repo)).toBe(true);
+
+    const fresh = join(sandbox, "fresh");
+    await mkdir(fresh);
+    await sh("git", ["init", "-q", fresh]);
+    expect(await isInitialized(fresh)).toBe(false);
   });
 
   it("picks the next ticket when eligible, and returns null with info notification when none are eligible", async () => {
