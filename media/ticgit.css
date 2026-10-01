@@ -188,6 +188,34 @@ body { margin:0; background:var(--ground); color:var(--fg); font-family:var(--ui
   box-shadow: 0 8px 32px rgba(0, 0, 0, .35);
 }
 
+#statsOverlay {
+  position: fixed; inset: 0; z-index: 55;
+  display: flex; align-items: center; justify-content: center;
+  background: rgba(0, 0, 0, .38);
+}
+#statsOverlay.hidden { display: none; }
+#statsCard {
+  width: min(460px, 92vw); max-height: 88vh; overflow: auto;
+  background: var(--panel); color: var(--fg);
+  border: 1px solid var(--border-strong); border-radius: 8px;
+  box-shadow: 0 8px 32px rgba(0, 0, 0, .35);
+}
+.stat-tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.stat-tile {
+  background: var(--panel-2); border: 1px solid var(--border);
+  border-radius: 6px; padding: 8px 10px; text-align: center;
+}
+.stat-tile .n { font-size: 20px; font-weight: 600; font-family: var(--mono); font-variant-numeric: tabular-nums; }
+.stat-tile .l { font-size: 10px; text-transform: uppercase; letter-spacing: .05em; color: var(--faint); margin-top: 2px; }
+.stat-break { margin-top: 4px; }
+.stat-break .lbl { font-size: 10.5px; text-transform: uppercase; letter-spacing: .06em;
+  color: var(--faint); font-weight: 600; margin: 0 0 5px; }
+.stat-bar-row { display: flex; align-items: center; gap: 8px; font-size: 11px; margin: 2px 0; }
+.stat-bar-row .k { flex: 0 0 34%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.stat-bar-row .bar { flex: 1; height: 8px; background: var(--chip-bg); border-radius: 4px; overflow: hidden; }
+.stat-bar-row .bar > span { display: block; height: 100%; background: var(--accent); }
+.stat-bar-row .v { flex: 0 0 auto; font-family: var(--mono); font-variant-numeric: tabular-nums; color: var(--muted); }
+
 /* inline comment quick action in the drawer */
 .cmt-add { display: flex; flex-direction: column; gap: 6px; margin-top: 10px; }
 .cmt-add textarea {

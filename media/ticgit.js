@@ -1450,6 +1450,53 @@
     hideDelViewOverlay();
   }
 
+  // --- stats dashboard (ti stats) (ticket `d449a1`) ---
+  var statsTrap = null;
+  function statBar(label, count, max) {
+    var pct = max > 0 ? Math.round((count / max) * 100) : 0;
+    return '<div class="stat-bar-row"><span class="k" title="' + esc(label) + '">' + esc(label) + '</span>' +
+      '<span class="bar"><span style="width:' + pct + '%"></span></span>' +
+      '<span class="v">' + count + '</span></div>';
+  }
+  function statBreak(title, obj) {
+    var keys = Object.keys(obj || {});
+    if (!keys.length) return '';
+    keys.sort(function (a, b) { return obj[b] - obj[a]; });
+    var max = obj[keys[0]] || 0;
+    var rows = keys.map(function (k) { return statBar(k, obj[k], max); }).join('');
+    return '<div class="stat-break"><p class="lbl">' + esc(title) + '</p>' + rows + '</div>';
+  }
+  function renderStats(s) {
+    var body = el('statsBody'); if (!body) return;
+    if (!s) { body.innerHTML = '<div class="empty">Stats unavailable.</div>'; return; }
+    function tile(n, l) { return '<div class="stat-tile"><div class="n">' + (n != null ? n : 0) + '</div><div class="l">' + l + '</div></div>'; }
+    body.innerHTML =
+      '<div class="stat-tiles">' +
+        tile(s.total, 'total') + tile(s.open, 'open') + tile(s.closed, 'closed') +
+        tile(s.created7d != null ? s.created7d : s.created_7d, 'created 7d') +
+        tile(s.closed7d != null ? s.closed7d : s.closed_7d, 'closed 7d') +
+        tile(s.withComments != null ? s.withComments : s.with_comments, 'commented') +
+      '</div>' +
+      statBreak('By state', s.states) +
+      statBreak('By tag', s.tags) +
+      statBreak('By assignee', s.assignees);
+  }
+  function showStats() {
+    restoreFocusTo = document.activeElement;
+    var ov = el('statsOverlay');
+    el('statsBody').innerHTML = '<div class="empty">Loading…</div>';
+    ov.classList.remove('hidden');
+    statsTrap = trapFocus(ov);
+    el('statsClose').focus();
+    post({ command: 'stats' }); // backend replies with a 'stats' message
+  }
+  function hideStats() {
+    var ov = el('statsOverlay'); ov.classList.add('hidden');
+    if (statsTrap) { ov.removeEventListener('keydown', statsTrap); statsTrap = null; }
+    if (restoreFocusTo && restoreFocusTo.focus) restoreFocusTo.focus();
+    restoreFocusTo = null;
+  }
+
   // Nothing to show: the whole UI gives way to one empty state. Restricted Mode
   // comes first (nothing may run), then Git disabled (ADR-0002: no Roots can be
   // found), then `ti` not found.
@@ -1531,6 +1578,14 @@
     var m = e.data; if (!m) return;
     if (m.command === 'config') applyConfig(m.config || {});
     else if (m.command === 'state') setState(m.state || {});
+    else if (m.command === 'stats') {
+      if (m.error || !m.stats) {
+        var body = el('statsBody');
+        if (body) body.innerHTML = '<div class="empty">Error: ' + esc(m.error || 'Stats unavailable.') + '</div>';
+      } else {
+        renderStats(m.stats);
+      }
+    }
     else if (m.command === 'newTicket') openCreate(); // the New Ticket palette command / toolbar button
     else if (m.command === 'goto') gotoTicket(m.id);
     else if (m.command === 'history') {
@@ -1572,6 +1627,7 @@
            !el('detailOverlay').classList.contains('hidden') ||
            !el('viewOverlay').classList.contains('hidden') ||
            !el('delViewOverlay').classList.contains('hidden') ||
+           !el('statsOverlay').classList.contains('hidden') ||
            !!openPop;
   }
 
@@ -1634,6 +1690,7 @@
     el('btnNew').onclick = function () { openCreate(); };
     el('btnFilters').onclick = function (e) { e.stopPropagation(); openDropdown(el('filterPanel'), el('btnFilters')); };
     el('btnOverflow').onclick = function (e) { e.stopPropagation(); openDropdown(el('overflowMenu'), el('btnOverflow')); };
+    el('btnStats').onclick = function () { closePop(); showStats(); };
     el('btnSync').onclick = function () { closePop(); post({ command: 'sync' }); };
     el('btnPush').onclick = function () { closePop(); post({ command: 'push' }); };
     el('btnImport').onclick = function () { closePop(); post({ command: 'importGh' }); };
@@ -1718,6 +1775,10 @@
     el('detailOverlay').addEventListener('click', function (e) {
       if (e.target === el('detailOverlay')) hideDetailOverlay();
     });
+    el('statsClose').onclick = function () { hideStats(); };
+    el('statsOverlay').addEventListener('click', function (e) {
+      if (e.target === el('statsOverlay')) hideStats();
+    });
 
     el('ovCancel').onclick = function () { hideOverlay(); };
     el('ovSave').onclick = function () { saveOverlay(); };
@@ -1732,6 +1793,7 @@
     el('delViewOverlay').addEventListener('click', function (e) { if (e.target === el('delViewOverlay')) hideDelViewOverlay(); });
     document.addEventListener('keydown', function (e) {
       if (e.key === 'Escape' && openPop) { closePop(); return; }
+      if (e.key === 'Escape' && !el('statsOverlay').classList.contains('hidden')) { hideStats(); return; }
       if (e.key === 'Escape' && !el('detailOverlay').classList.contains('hidden')) { hideDetailOverlay(); return; }
       if (!el('delViewOverlay').classList.contains('hidden')) {
         // No Enter-to-confirm: deletion is destructive, require the explicit click.

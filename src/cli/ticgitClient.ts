@@ -4,7 +4,7 @@ import { join } from "node:path";
 import type { CommandResult, CommandRunner } from "./commandRunner";
 import { TicgitException } from "./ticgitException";
 import { parseSavedViews, type SavedView } from "./savedViews";
-import { parseHistory, parseTicketJson, parseTicketList, type HistoryEntry, type Ticket } from "./types";
+import { parseHistory, parseStats, parseTicketJson, parseTicketList, type HistoryEntry, type Stats, type Ticket } from "./types";
 
 
 /** The `ti list` dimensions a saved view can round-trip; blank means unset. */
@@ -77,6 +77,12 @@ export class TicgitClient {
   async history(id: string): Promise<HistoryEntry[]> {
     const res = await this.exec(["history", "--ticket", id, "--json"]);
     return parseHistory(res.stdout);
+  }
+
+  /** Repository ticket statistics dashboard (ticket `d449a1`). */
+  async stats(): Promise<Stats> {
+    const res = await this.exec(["stats", "--json"]);
+    return parseStats(res.stdout);
   }
 
 

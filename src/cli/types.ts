@@ -108,3 +108,50 @@ export function parseHistory(text: string): HistoryEntry[] {
   return raw.map(parseHistoryEntry);
 }
 
+/**
+ * Summary counters and breakdown maps from `ti stats` (ticket `d449a1`).
+ */
+export interface Stats {
+  total: number;
+  open: number;
+  closed: number;
+  created7d: number;
+  closed7d: number;
+  withComments: number;
+  states: Record<string, number>;
+  tags: Record<string, number>;
+  assignees: Record<string, number>;
+}
+
+const num = (v: unknown): number => (typeof v === "number" ? v : 0);
+
+function parseCountMap(v: unknown): Record<string, number> {
+  if (!v || typeof v !== "object" || Array.isArray(v)) return {};
+  const res: Record<string, number> = {};
+  for (const [k, val] of Object.entries(v as Record<string, unknown>)) {
+    if (typeof val === "number") {
+      res[k] = val;
+    }
+  }
+  return res;
+}
+
+/** Parse repository ticket statistics from `ti stats --json` (ticket `d449a1`). */
+export function parseStats(text: string): Stats {
+  const raw = JSON.parse(text);
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
+    throw new Error("expected a JSON object from `ti stats`");
+  }
+  return {
+    total: num(raw.total),
+    open: num(raw.open),
+    closed: num(raw.closed),
+    created7d: num(raw.created_7d),
+    closed7d: num(raw.closed_7d),
+    withComments: num(raw.with_comments),
+    states: parseCountMap(raw.states),
+    tags: parseCountMap(raw.tags),
+    assignees: parseCountMap(raw.assignees),
+  };
+}
+

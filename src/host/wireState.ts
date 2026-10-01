@@ -1,4 +1,4 @@
-import { countOpen, type HistoryEntry, type Ticket } from "../cli/types";
+import { countOpen, type HistoryEntry, type Stats, type Ticket } from "../cli/types";
 import type { TicgitState } from "../service/state";
 import type { RunResult } from "../service/ticgitService";
 
@@ -66,6 +66,15 @@ export function historyMessage(id: string, result: RunResult<HistoryEntry[]>) {
     command: "history",
     id,
     entries: result.ok ? result.value : [],
+    error: result.ok ? "" : result.error,
+  };
+}
+
+/** Repository ticket statistics message (ticket `d449a1`). */
+export function statsMessage(result: RunResult<Stats>) {
+  return {
+    command: "stats",
+    stats: result.ok ? result.value : null,
     error: result.ok ? "" : result.error,
   };
 }

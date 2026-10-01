@@ -70,6 +70,7 @@
   </div>
 
   <div id="overflowMenu" class="dropdown hidden" role="menu" aria-label="More actions">
+    <button id="btnStats" class="dmenu-item">Stats</button>
     <button id="btnSync" class="dmenu-item">Sync</button>
     <button id="btnPush" class="dmenu-item">Push</button>
     <button id="btnImport" class="dmenu-item">Import</button>
@@ -160,5 +161,13 @@
         <button id="dvovCancel" class="tbtn">Cancel</button>
         <button id="dvovDelete" class="tbtn danger">Delete</button>
       </div>
+    </div>
+  </div>
+
+  <div id="statsOverlay" class="hidden" role="dialog" aria-modal="true" aria-labelledby="statsTitle">
+    <div id="statsCard">
+      <div class="ov-head"><h2 id="statsTitle">Stats</h2></div>
+      <div class="ov-body" id="statsBody"></div>
+      <div class="ov-foot"><button id="statsClose" class="tbtn">Close</button></div>
     </div>
   </div>

@@ -33,6 +33,7 @@ export type InboundMessage =
   | { command: "push" }
   | { command: "importGh" }
   | { command: "setRoot"; root: string }
+  | { command: "stats" } // ticket `d449a1`
   | { command: "openGitSetting" }
   | { command: "openTiSetting" }
   | { command: "manageTrust" };
@@ -68,6 +69,7 @@ export function parseInbound(raw: unknown): InboundMessage | null {
     case "sync":
     case "push":
     case "importGh":
+    case "stats": // ticket `d449a1`
     case "openGitSetting":
     case "openTiSetting":
     case "manageTrust":

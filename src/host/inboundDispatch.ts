@@ -5,7 +5,7 @@ import type { DrawerTracker } from "./drawerTracker";
 import type { HostEnv } from "./hostEnv";
 import type { InboundMessage } from "./inbound";
 import type { WebviewPort } from "./webviewPort";
-import { historyMessage } from "./wireState";
+import { historyMessage, statsMessage } from "./wireState";
 
 
 /** What handling a page message can touch: the service, the page itself and the host's own actions. */
@@ -60,6 +60,9 @@ export function dispatchInbound(msg: InboundMessage, ctx: DispatchContext): void
       onWork(
         service.run((c) => c.history(msg.id)).then((r) => void webview.postMessage(historyMessage(msg.id, r))),
       );
+      break;
+    case "stats": // ticket `d449a1`
+      onWork(service.run((c) => c.stats()).then((r) => void webview.postMessage(statsMessage(r))));
       break;
     case "show": // open (or switch) the drawer; it then follows every reload
       drawer.open(msg.id);
