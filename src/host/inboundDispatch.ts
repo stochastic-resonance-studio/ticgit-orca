@@ -87,6 +87,12 @@ export function dispatchInbound(msg: InboundMessage, ctx: DispatchContext): void
     case "comment":
       onWork(service.mutate(undefined, (c) => c.comment(msg.id, msg.text)));
       break;
+    case "setCode": // ticket `89bcec`
+      onWork(service.mutate(undefined, (c) => c.setCode(msg.id, msg.code)));
+      break;
+    case "setMeta": // ticket `89bcec`
+      onWork(service.mutate(undefined, (c) => c.setMeta(msg.id, msg.field, msg.value)));
+      break;
     case "checkout":
       onWork(service.mutate("checkout", (c) => c.checkout(msg.id)));
       break;

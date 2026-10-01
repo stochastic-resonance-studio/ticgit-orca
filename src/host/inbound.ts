@@ -20,6 +20,8 @@ export type InboundMessage =
   | { command: "assign"; id: string; assignee: string | null } // null clears the assignee
   | { command: "setPoints"; id: string; points: string }
   | { command: "comment"; id: string; text: string }
+  | { command: "setCode"; id: string; code: string } // ticket `89bcec`
+  | { command: "setMeta"; id: string; field: string; value: string } // ticket `89bcec`
   | { command: "checkout"; id: string }
   | { command: "setParent"; id: string; parent: string | null } // null un-parents
   | { command: "addDep"; id: string; dep: string }
@@ -90,6 +92,14 @@ export function parseInbound(raw: unknown): InboundMessage | null {
       return id && val ? { command: "setPoints", id, points: val } : null;
     case "comment":
       return id && val ? { command: "comment", id, text: value } : null;
+    case "setCode": {
+      const code = stringOrEmpty(f.code ?? f.value).trim();
+      return id ? { command: "setCode", id, code } : null;
+    }
+    case "setMeta": {
+      const field = trimmed(f.field);
+      return id && field ? { command: "setMeta", id, field, value } : null;
+    }
     case "checkout":
       return id ? { command: "checkout", id } : null;
     case "close":

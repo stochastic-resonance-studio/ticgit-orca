@@ -250,21 +250,37 @@ export class TicgitClient {
     );
   }
 
+  /** Set or clear the code link URI on a ticket (`ti code`, ticket `89bcec`). */
+  async setCode(id: string, uri: string): Promise<void> {
+    const trimmed = uri.trim();
+    await this.exec(trimmed === "" ? ["code", "--clear", "--ticket", id] : ["code", trimmed, "--ticket", id]);
+  }
+
+  /** Set custom metadata field on a ticket via a temp file (`ti meta`, ticket `89bcec`). */
+  async setMeta(id: string, field: string, value: string): Promise<void> {
+    await this.withTempFile(value, (file) => this.exec(["meta", field, "--ticket", id, "--file", file]));
+  }
+
   /** Rewrites a Ticket's title and description together, through a temp file. */
   async edit(id: string, title: string, description: string): Promise<void> {
     await this.withBodyFile(title, description, (file) => this.exec(["edit", id, "--file", file]));
   }
 
-  /** Writes `title\n\ndescription` to a private temp file for the duration of `use`. */
-  private async withBodyFile<T>(title: string, description: string, use: (file: string) => Promise<T>): Promise<T> {
+  /** Writes `content` to a private temp file for the duration of `use`. */
+  private async withTempFile<T>(content: string, use: (file: string) => Promise<T>): Promise<T> {
     const dir = await mkdtemp(join(tmpdir(), "ticgit-"));
     try {
       const file = join(dir, "body.md");
-      await writeFile(file, `${title}\n\n${description}`, "utf8");
+      await writeFile(file, content, "utf8");
       return await use(file);
     } finally {
       await rm(dir, { recursive: true, force: true });
     }
+  }
+
+  /** Writes `title\n\ndescription` to a private temp file for the duration of `use`. */
+  private async withBodyFile<T>(title: string, description: string, use: (file: string) => Promise<T>): Promise<T> {
+    return this.withTempFile(`${title}\n\n${description}`, use);
   }
 
   /** Run `ti <args>` in the root; throw TicgitException on nonzero exit. */

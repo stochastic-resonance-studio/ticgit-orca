@@ -21,6 +21,8 @@ function wireTicket(t: Ticket) {
     dependsOn: t.dependsOn,
     blocks: t.blocks,
     tags: t.tags,
+    code: t.code, // ticket `89bcec`
+    meta: t.meta, // ticket `89bcec`
     comments: t.comments.map((c) => ({ author: c.author, text: c.text })),
   };
 }

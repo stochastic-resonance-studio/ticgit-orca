@@ -1212,6 +1212,36 @@
     }
     return '<div class="history"><p class="lbl">History</p>' + body + '</div>';
   }
+  // Code URI (ti code, ticket `89bcec`): shown as monospace text (not a live
+  // anchor — a navigating link would hijack the webview), with an inline set/clear input.
+  function codeSection(t) {
+    var cur = t.code
+      ? '<span class="code-cur mono">' + esc(t.code) + '</span>'
+      : '<span class="empty">No code link</span>';
+    return '<div class="codeSec"><p class="lbl">Code</p>' + cur +
+      '<div class="row-inline">' +
+        '<input class="codeInput" type="text" placeholder="https://host/path:branch (blank clears)" value="' + esc(t.code || '') + '" />' +
+        '<button type="button" class="tbtn codeSet">Set</button>' +
+      '</div></div>';
+  }
+  // Custom metadata (ti meta, ticket `89bcec`): key/value rows + an add form. "Clear" writes an
+  // empty value (the CLI has no field-remove).
+  function metaSection(t) {
+    var m = t.meta || {};
+    var keys = Object.keys(m);
+    var rows = keys.map(function (k) {
+      return '<div class="meta-row"><span class="meta-k">' + esc(k) + '</span>' +
+        '<span class="meta-v">' + esc(m[k]) + '</span>' +
+        '<button type="button" class="meta-del" data-metak="' + esc(k) + '" title="Clear field">✕</button></div>';
+    }).join('');
+    return '<div class="metaSec"><p class="lbl">Metadata</p>' +
+      (rows || '<span class="empty">No metadata</span>') +
+      '<div class="row-inline meta-add">' +
+        '<input class="metaKey" type="text" placeholder="field" />' +
+        '<input class="metaVal" type="text" placeholder="value" />' +
+        '<button type="button" class="tbtn metaAdd">Add</button>' +
+      '</div></div>';
+  }
   function renderDetail(target) {
     var d = target || el('detail'); if (!d) return;
     var t = state.detailTicket;
@@ -1237,6 +1267,8 @@
         '<p class="lbl">Description</p>' +
         '<div class="desc">' + (t.description ? mdish(t.description) : '<span class="empty">No description</span>') + '</div>' +
         relationsSection(t) +
+        codeSection(t) +
+        metaSection(t) +
         (cmts ? '<div class="cmts">' + cmts + '</div>' : '') +
         historySection(t) +
         '<div class="cmt-add">' +
@@ -1261,6 +1293,18 @@
     };
     var histBtn = d.querySelector('.histShow');
     if (histBtn) histBtn.onclick = function () { post({ command: 'history', id: t.id }); };
+    var codeSet = d.querySelector('.codeSet');
+    if (codeSet) codeSet.onclick = function () {
+      post({ command: 'setCode', id: t.id, value: d.querySelector('.codeInput').value.trim() });
+    };
+    var metaAdd = d.querySelector('.metaAdd');
+    if (metaAdd) metaAdd.onclick = function () {
+      var k = d.querySelector('.metaKey').value.trim();
+      if (k) post({ command: 'setMeta', id: t.id, field: k, value: d.querySelector('.metaVal').value });
+    };
+    Array.prototype.forEach.call(d.querySelectorAll('.meta-del'), function (b) {
+      b.onclick = function () { post({ command: 'setMeta', id: t.id, field: b.getAttribute('data-metak'), value: '' }); };
+    });
 
     Array.prototype.forEach.call(d.querySelectorAll('.rel-link'), function (b) {
       b.onclick = function () { openCardDetail(b.getAttribute('data-rel')); };

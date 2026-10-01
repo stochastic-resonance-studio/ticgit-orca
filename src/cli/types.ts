@@ -26,6 +26,8 @@ export interface Ticket {
   dependsOn: string[];
   blocks: string[];
   tags: string[];
+  code: string; // ticket `89bcec`
+  meta: Record<string, string>; // ticket `89bcec`
   comments: Comment[];
   createdAt: string;
   createdBy: string;
@@ -35,6 +37,14 @@ const str = (v: unknown): string => (typeof v === "string" ? v : "");
 /** `ti` reports points as a JSON number (integers only); older fixtures carry a string. */
 const pointsText = (v: unknown): string => (typeof v === "number" ? String(v) : str(v));
 const strList = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : []);
+const strRecord = (v: unknown): Record<string, string> => {
+  if (!v || typeof v !== "object" || Array.isArray(v)) return {};
+  const res: Record<string, string> = {};
+  for (const [k, val] of Object.entries(v)) {
+    if (typeof val === "string") res[k] = val;
+  }
+  return res;
+};
 
 function parseStatus(v: unknown): TicketStatus {
   return v === "open" || v === "closed" ? v : "unknown";
@@ -60,6 +70,8 @@ function parseTicket(raw: any): Ticket {
     dependsOn: strList(raw?.depends_on),
     blocks: strList(raw?.blocks),
     tags: strList(raw?.tags),
+    code: str(raw?.code),
+    meta: strRecord(raw?.meta),
     comments: Array.isArray(raw?.comments) ? raw.comments.map(parseComment) : [],
     createdAt: str(raw?.created_at),
     createdBy: str(raw?.created_by),
