@@ -40,6 +40,14 @@ export type InboundMessage =
   | { command: "usersList" } // ticket `b77885`
   | { command: "usersAdd"; nick: string; email: string } // ticket `b77885`
   | { command: "usersRemove"; nick: string; email: string | null } // ticket `b77885`
+  | { command: "writeupList"; all: boolean } // ticket `b4c4f4`
+  | { command: "writeupShow"; id: string } // ticket `b4c4f4`
+  | { command: "writeupNew"; title: string; body: string; tags: string[] } // ticket `b4c4f4`
+  | { command: "writeupEdit"; id: string; body: string } // ticket `b4c4f4`
+  | { command: "writeupPromote"; id: string } // ticket `b4c4f4`
+  | { command: "writeupClose"; id: string } // ticket `b4c4f4`
+  | { command: "writeupLink"; writeup: string; ticket: string } // ticket `b4c4f4`
+  | { command: "writeupUnlink"; writeup: string; ticket: string } // ticket `b4c4f4`
   | { command: "openGitSetting" }
   | { command: "openTiSetting" }
   | { command: "manageTrust" };
@@ -47,11 +55,15 @@ export type InboundMessage =
 const isString = (v: unknown): v is string => typeof v === "string";
 const stringOrEmpty = (v: unknown): string => (isString(v) ? v : "");
 const trimmed = (v: unknown): string => stringOrEmpty(v).trim();
-const stringList = (v: unknown): string[] =>
-  stringOrEmpty(v)
+const stringList = (v: unknown): string[] => {
+  if (Array.isArray(v)) {
+    return v.filter((s): s is string => typeof s === "string").map((s) => s.trim()).filter(Boolean);
+  }
+  return stringOrEmpty(v)
     .split(",")
     .map((s) => s.trim())
     .filter(Boolean);
+};
 /** The trimmed string when the field is one (even blank), undefined when absent or not a string. */
 const presentTrimmed = (v: unknown): string | undefined => (isString(v) ? v.trim() : undefined);
 
@@ -89,6 +101,35 @@ export function parseInbound(raw: unknown): InboundMessage | null {
       const nick = trimmed(f.nick);
       const email = trimmed(f.email) || null;
       return nick ? { command: "usersRemove", nick, email } : null;
+    }
+    case "writeupList": { // ticket `b4c4f4`
+      const all = f.all === true || f.all === "true";
+      return { command: "writeupList", all };
+    }
+    case "writeupShow": // ticket `b4c4f4`
+      return id ? { command: "writeupShow", id } : null;
+    case "writeupNew": { // ticket `b4c4f4`
+      const title = trimmed(f.title);
+      if (!title) return null;
+      return { command: "writeupNew", title, body: stringOrEmpty(f.body), tags: stringList(f.tags) };
+    }
+    case "writeupEdit": { // ticket `b4c4f4`
+      const body = stringOrEmpty(f.body);
+      return id && body.trim() ? { command: "writeupEdit", id, body } : null;
+    }
+    case "writeupPromote": // ticket `b4c4f4`
+      return id ? { command: "writeupPromote", id } : null;
+    case "writeupClose": // ticket `b4c4f4`
+      return id ? { command: "writeupClose", id } : null;
+    case "writeupLink": { // ticket `b4c4f4`
+      const writeup = trimmed(f.writeup);
+      const ticket = trimmed(f.ticket);
+      return writeup && ticket ? { command: "writeupLink", writeup, ticket } : null;
+    }
+    case "writeupUnlink": { // ticket `b4c4f4`
+      const writeup = trimmed(f.writeup);
+      const ticket = trimmed(f.ticket);
+      return writeup && ticket ? { command: "writeupUnlink", writeup, ticket } : null;
     }
     case "importGh": // ticket `e1d31f`
       return { command: "importGh", repo: trimmed(f.repo) || null };

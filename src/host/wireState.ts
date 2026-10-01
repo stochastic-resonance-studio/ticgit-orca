@@ -90,3 +90,13 @@ export function usersMessage(result: RunResult<Record<string, string[]>>) {
   };
 }
 
+/** Writeup text message (ticket `b4c4f4`). */
+export function writeupMessage(kind: "list" | "show", result: RunResult<string>) {
+  return {
+    command: "writeupText",
+    kind,
+    text: result.ok ? result.value : "",
+    error: result.ok ? "" : result.error,
+  };
+}
+

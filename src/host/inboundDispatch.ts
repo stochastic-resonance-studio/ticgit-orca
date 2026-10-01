@@ -5,7 +5,7 @@ import type { DrawerTracker } from "./drawerTracker";
 import type { HostEnv } from "./hostEnv";
 import type { InboundMessage } from "./inbound";
 import type { WebviewPort } from "./webviewPort";
-import { historyMessage, statsMessage, usersMessage } from "./wireState";
+import { historyMessage, statsMessage, usersMessage, writeupMessage } from "./wireState";
 
 
 /** What handling a page message can touch: the service, the page itself and the host's own actions. */
@@ -85,6 +85,85 @@ export function dispatchInbound(msg: InboundMessage, ctx: DispatchContext): void
             return c.users();
           })
           .then((r) => void webview.postMessage(usersMessage(r))),
+      );
+      break;
+    case "writeupList": // ticket `b4c4f4`
+      onWork(
+        service
+          .run((c) => c.writeupList(msg.all))
+          .then((r) => void webview.postMessage(writeupMessage("list", r))),
+      );
+      break;
+    case "writeupShow": // ticket `b4c4f4`
+      onWork(
+        service
+          .run((c) => c.writeupShow(msg.id))
+          .then((r) => void webview.postMessage(writeupMessage("show", r))),
+      );
+      break;
+    case "writeupNew": // ticket `b4c4f4`
+      onWork(
+        service
+          .run(async (c) => {
+            await c.writeupNew(msg.title, msg.body, msg.tags);
+            return c.writeupList(false);
+          })
+          .then((r) => void webview.postMessage(writeupMessage("list", r))),
+      );
+      break;
+    case "writeupEdit": // ticket `b4c4f4`
+      onWork(
+        service
+          .run(async (c) => {
+            await c.writeupEdit(msg.id, msg.body);
+            return c.writeupShow(msg.id);
+          })
+          .then((r) => void webview.postMessage(writeupMessage("show", r))),
+      );
+      break;
+    case "writeupPromote": // ticket `b4c4f4`
+      onWork(
+        service
+          .run(async (c) => {
+            await c.writeupPromote(msg.id);
+            return c.writeupList(false);
+          })
+          .then(async (r) => {
+            if (r.ok) {
+              await service.refresh();
+            }
+            void webview.postMessage(writeupMessage("list", r));
+          }),
+      );
+      break;
+    case "writeupClose": // ticket `b4c4f4`
+      onWork(
+        service
+          .run(async (c) => {
+            await c.writeupClose(msg.id);
+            return c.writeupList(false);
+          })
+          .then((r) => void webview.postMessage(writeupMessage("list", r))),
+      );
+      break;
+    case "writeupLink": // ticket `b4c4f4`
+      onWork(
+        service
+          .run(async (c) => {
+            await c.writeupLink(msg.writeup, msg.ticket);
+            return c.writeupList(false);
+          })
+          .then((r) => void webview.postMessage(writeupMessage("list", r))),
+      );
+      break;
+    case "writeupUnlink": // ticket `b4c4f4`
+      onWork(
+        service
+          .run(async (c) => {
+            await c.writeupUnlink(msg.writeup, msg.ticket);
+            return c.writeupList(false);
+          })
+          .then((r) => void webview.postMessage(writeupMessage("list", r))),
       );
       break;
     case "show": // open (or switch) the drawer; it then follows every reload

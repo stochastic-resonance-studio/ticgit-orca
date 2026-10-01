@@ -71,6 +71,7 @@
 
   <div id="overflowMenu" class="dropdown hidden" role="menu" aria-label="More actions">
     <button id="btnStats" class="dmenu-item">Stats</button>
+    <button id="btnWriteups" class="dmenu-item">Writeups…</button>
     <button id="btnUsers" class="dmenu-item">Users…</button>
     <button id="btnSync" class="dmenu-item">Sync</button>
     <button id="btnPush" class="dmenu-item">Push</button>
@@ -210,5 +211,29 @@
         </div>
       </div>
       <div class="ov-foot"><button id="uovClose" class="tbtn">Close</button></div>
+    </div>
+  </div>
+
+  <div id="writeupOverlay" class="hidden" role="dialog" aria-modal="true" aria-labelledby="wuTitle2">
+    <div id="writeupCard">
+      <div class="ov-head"><h2 id="wuTitle2">Writeups</h2></div>
+      <div class="ov-body">
+        <p class="lbl">Writeups <label class="inline-chk"><input type="checkbox" id="wuAll" /> include closed</label></p>
+        <pre id="wuList" class="cli-out"></pre>
+        <p class="lbl">New writeup</p>
+        <div class="fl"><input id="wuTitle" type="text" placeholder="title" /></div>
+        <div class="fl"><textarea id="wuBody" rows="3" placeholder="body (optional)"></textarea></div>
+        <div class="row-inline"><input id="wuTags" type="text" placeholder="tags (comma-separated)" /><button id="wuNew" type="button" class="tbtn primary">Create</button></div>
+        <p class="lbl">Act on a writeup id</p>
+        <div class="row-inline"><input id="wuId" type="text" placeholder="writeup id" />
+          <button id="wuShow" type="button" class="tbtn">Show</button>
+          <button id="wuPromote" type="button" class="tbtn">Promote</button>
+          <button id="wuCloseW" type="button" class="tbtn">Close</button></div>
+        <div class="row-inline"><textarea id="wuEditBody" rows="2" placeholder="append a new version…"></textarea><button id="wuEdit" type="button" class="tbtn">Append</button></div>
+        <div class="row-inline"><input id="wuLinkTicket" type="text" placeholder="ticket id" />
+          <button id="wuLink" type="button" class="tbtn">Link</button><button id="wuUnlink" type="button" class="tbtn">Unlink</button></div>
+        <pre id="wuShowOut" class="cli-out"></pre>
+      </div>
+      <div class="ov-foot"><button id="wuCloseBtn" type="button" class="tbtn">Close</button></div>
     </div>
   </div>

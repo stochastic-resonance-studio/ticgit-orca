@@ -103,6 +103,56 @@ export class TicgitClient {
     await this.exec(args);
   }
 
+  /** List writeups (ticket `b4c4f4`). */
+  async writeupList(all = false): Promise<string> {
+    const res = await this.exec(["writeup", "list", ...(all ? ["--all"] : [])]);
+    return res.stdout;
+  }
+
+  /** Show one writeup (ticket `b4c4f4`). */
+  async writeupShow(id: string, all = false): Promise<string> {
+    const res = await this.exec(["writeup", "show", id, ...(all ? ["--all"] : [])]);
+    return res.stdout;
+  }
+
+  /** Create a new writeup (ticket `b4c4f4`). */
+  async writeupNew(title: string, body?: string, tags: string[] = []): Promise<void> {
+    const nonBlankBody = body && body.trim() !== "";
+    const tagArgs = tags.length ? ["--tags", tags.join(",")] : [];
+    if (nonBlankBody) {
+      await this.withTempFile(body, (file) =>
+        this.exec(["writeup", "new", "--title", title, "--file", file, ...tagArgs]),
+      );
+    } else {
+      await this.exec(["writeup", "new", "--title", title, ...tagArgs]);
+    }
+  }
+
+  /** Append a new version to a writeup (ticket `b4c4f4`). */
+  async writeupEdit(id: string, body: string): Promise<void> {
+    await this.withTempFile(body, (file) => this.exec(["writeup", "edit", id, "--file", file]));
+  }
+
+  /** Promote a writeup to a Ticket (ticket `b4c4f4`). */
+  async writeupPromote(id: string): Promise<void> {
+    await this.exec(["writeup", "promote", id]);
+  }
+
+  /** Close a writeup (ticket `b4c4f4`). */
+  async writeupClose(id: string): Promise<void> {
+    await this.exec(["writeup", "close", id]);
+  }
+
+  /** Link a writeup to a Ticket (ticket `b4c4f4`). */
+  async writeupLink(writeup: string, ticket: string): Promise<void> {
+    await this.exec(["writeup", "link", writeup, ticket]);
+  }
+
+  /** Unlink a writeup from a Ticket (ticket `b4c4f4`). */
+  async writeupUnlink(writeup: string, ticket: string): Promise<void> {
+    await this.exec(["writeup", "unlink", writeup, ticket]);
+  }
+
 
   /**
    * The Root's `git config user.email` (the Me filter), or "" when unset or

@@ -1622,6 +1622,24 @@
     if (nick && email) { post({ command: 'usersAdd', nick: nick, email: email }); el('uovNick').value = ''; el('uovEmail').value = ''; el('uovNick').focus(); }
   }
 
+  // --- writeups (ti writeup — raw text) ---
+  var writeupTrap = null;
+  function showWriteups() {
+    restoreFocusTo = document.activeElement;
+    el('wuList').textContent = 'Loading…'; el('wuShowOut').textContent = '';
+    el('wuTitle').value = ''; el('wuBody').value = ''; el('wuTags').value = '';
+    el('wuId').value = ''; el('wuEditBody').value = ''; el('wuLinkTicket').value = '';
+    var ov = el('writeupOverlay'); ov.classList.remove('hidden');
+    writeupTrap = trapFocus(ov); el('wuTitle').focus();
+    post({ command: 'writeupList', all: el('wuAll').checked ? 'true' : 'false' });
+  }
+  function hideWriteups() {
+    var ov = el('writeupOverlay'); ov.classList.add('hidden');
+    if (writeupTrap) { ov.removeEventListener('keydown', writeupTrap); writeupTrap = null; }
+    if (restoreFocusTo && restoreFocusTo.focus) restoreFocusTo.focus();
+    restoreFocusTo = null;
+  }
+
   // Nothing to show: the whole UI gives way to one empty state. Restricted Mode
   // comes first (nothing may run), then Git disabled (ADR-0002: no Roots can be
   // found), then `ti` not found.
@@ -1719,6 +1737,11 @@
         renderUsers(m.users || {});
       }
     }
+    else if (m.command === 'writeupText') {
+      var out = m.error ? 'Error: ' + m.error : (m.text || '');
+      if (m.kind === 'show') el('wuShowOut').textContent = out;
+      else el('wuList').textContent = m.error ? out : (m.text || '(no writeups)');
+    }
     else if (m.command === 'newTicket') openCreate(); // the New Ticket palette command / toolbar button
     else if (m.command === 'goto') gotoTicket(m.id);
     else if (m.command === 'history') {
@@ -1763,6 +1786,7 @@
            !el('statsOverlay').classList.contains('hidden') ||
            !el('importOverlay').classList.contains('hidden') ||
            !el('usersOverlay').classList.contains('hidden') ||
+           !el('writeupOverlay').classList.contains('hidden') ||
            !!openPop;
   }
 
@@ -1830,6 +1854,31 @@
     el('uovClose').onclick = function () { hideUsers(); };
     el('uovAdd').onclick = function () { addUser(); };
     el('usersOverlay').addEventListener('click', function (e) { if (e.target === el('usersOverlay')) hideUsers(); });
+
+    // Writeups panel
+    el('btnWriteups').onclick = function () { closePop(); showWriteups(); };
+    el('wuCloseBtn').onclick = function () { hideWriteups(); };
+    el('writeupOverlay').addEventListener('click', function (e) { if (e.target === el('writeupOverlay')) hideWriteups(); });
+    el('wuAll').onchange = function () { post({ command: 'writeupList', all: el('wuAll').checked ? 'true' : 'false' }); };
+    el('wuNew').onclick = function () {
+      var title = el('wuTitle').value.trim();
+      if (title) post({ command: 'writeupNew', title: title, body: el('wuBody').value, tags: el('wuTags').value.trim() });
+    };
+    el('wuShow').onclick = function () { var id = el('wuId').value.trim(); if (id) post({ command: 'writeupShow', id: id }); };
+    el('wuPromote').onclick = function () { var id = el('wuId').value.trim(); if (id) post({ command: 'writeupPromote', id: id }); };
+    el('wuCloseW').onclick = function () { var id = el('wuId').value.trim(); if (id) post({ command: 'writeupClose', id: id }); };
+    el('wuEdit').onclick = function () {
+      var id = el('wuId').value.trim(), body = el('wuEditBody').value;
+      if (id && body.trim()) post({ command: 'writeupEdit', id: id, body: body });
+    };
+    el('wuLink').onclick = function () {
+      var w = el('wuId').value.trim(), t = el('wuLinkTicket').value.trim();
+      if (w && t) post({ command: 'writeupLink', writeup: w, ticket: t });
+    };
+    el('wuUnlink').onclick = function () {
+      var w = el('wuId').value.trim(), t = el('wuLinkTicket').value.trim();
+      if (w && t) post({ command: 'writeupUnlink', writeup: w, ticket: t });
+    };
     el('btnSync').onclick = function () { closePop(); post({ command: 'sync' }); };
     el('btnPush').onclick = function () { closePop(); post({ command: 'push' }); };
     el('btnImport').onclick = function () { closePop(); showImport(); };
@@ -1947,6 +1996,8 @@
         else if (e.key === 'Enter') addUser();
         return;
       }
+      // Writeup panel has many fields + textareas — Esc closes, Enter does not submit.
+      if (e.key === 'Escape' && !el('writeupOverlay').classList.contains('hidden')) { hideWriteups(); return; }
       if (e.key === 'Escape' && !el('detailOverlay').classList.contains('hidden')) { hideDetailOverlay(); return; }
       if (!el('delViewOverlay').classList.contains('hidden')) {
         // No Enter-to-confirm: deletion is destructive, require the explicit click.

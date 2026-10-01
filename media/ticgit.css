@@ -465,3 +465,23 @@ body { margin:0; background:var(--ground); color:var(--fg); font-family:var(--ui
   opacity: 0; transform: translateY(-2px); transition: opacity .15s, transform .15s;
 }
 .copy-toast.show { opacity: 1; transform: translateY(0); }
+
+#writeupOverlay {
+  position: fixed; inset: 0; z-index: 55;
+  display: flex; align-items: center; justify-content: center;
+  background: rgba(0, 0, 0, .38);
+}
+#writeupOverlay.hidden { display: none; }
+#writeupCard {
+  width: min(520px, 94vw); max-height: 90vh; overflow: auto;
+  background: var(--panel); color: var(--fg);
+  border: 1px solid var(--border-strong); border-radius: 8px;
+  box-shadow: 0 8px 32px rgba(0, 0, 0, .35);
+}
+.cli-out {
+  font-family: var(--mono); font-size: 11px; white-space: pre-wrap; word-break: break-word;
+  background: var(--panel-2); color: var(--fg); border: 1px solid var(--border);
+  border-radius: 4px; padding: 6px 8px; max-height: 180px; overflow: auto; margin: 0;
+}
+.cli-out:empty { display: none; }
+.inline-chk { font-weight: 400; font-size: 10.5px; color: var(--muted); text-transform: none; letter-spacing: 0; }
