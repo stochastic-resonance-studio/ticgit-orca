@@ -27,3 +27,7 @@ _Avoid_: Active ticket, selected ticket (the UI's selection is a different thing
 **Close**:
 The action that sets a Ticket's State to `resolved`, and so its Status to `closed`, records who closed it, and clears the Current Ticket.
 _Avoid_: Resolve (that is the State value), Done
+
+**Initialized**:
+A Root whose repository holds `ti`'s ticket metadata store, created by `ti init`. An empty ticket list does not show it: an uninitialized Root and an initialized one with no Tickets both list nothing. Independent of whether the Root has a sync remote.
+_Avoid_: Ready (collides with the `ready-for-agent` triage tag), set up
