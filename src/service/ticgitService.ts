@@ -73,7 +73,9 @@ export class TicgitService {
   }
 
   /**
-   * Runs an operation against the active Root without queuing behind inflight or reloading (ticket `6c4b6d`).
+   * Runs an operation against the active Root without queuing behind inflight or reloading: the
+   * path for read-mostly panel calls (history, stats, users, writeups, reviews) that answer the page
+   * directly. First needed by history (ticket `6c4b6d`).
    */
   async run<T>(op: (client: TicgitClient) => Promise<T>): Promise<RunResult<T>> {
     const target = await this.target();

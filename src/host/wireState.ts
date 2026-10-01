@@ -85,14 +85,17 @@ export function usersMessage(result: RunResult<Record<string, string[]>>) {
   return { command: "users", users: value, error };
 }
 
+/** Whether a panel reply carries the whole list or one item's detail. */
+export type PanelView = "list" | "show";
+
 /** A panel's raw `ti` text, as a list or a single item; `command` names the page handler. */
-function textMessage(command: string, kind: "list" | "show", result: RunResult<string>) {
+function textMessage(command: string, kind: PanelView, result: RunResult<string>) {
   const { value, error } = outcome(result, "");
   return { command, kind, text: value, error };
 }
 
 /** Writeup text message (ticket `b4c4f4`). */
-export const writeupMessage = (kind: "list" | "show", result: RunResult<string>) => textMessage("writeupText", kind, result);
+export const writeupMessage = (kind: PanelView, result: RunResult<string>) => textMessage("writeupText", kind, result);
 
 /** Code review data message (ticket `7d6ec6`). */
-export const reviewMessage = (kind: "list" | "show", result: RunResult<string>) => textMessage("reviewData", kind, result);
+export const reviewMessage = (kind: PanelView, result: RunResult<string>) => textMessage("reviewData", kind, result);

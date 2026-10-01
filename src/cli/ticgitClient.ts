@@ -43,7 +43,7 @@ export class TicgitClient {
     return parseTicketList(res.stdout);
   }
 
-  /** Initialize TicGit metadata on the repo (idempotent, ticket `692da4`). */
+  /** Initialize TicGit metadata on the repo (ticket `692da4`); `ti init` on an already Initialized Root exits 0. */
   async init(): Promise<void> {
     await this.exec(["init"]);
   }

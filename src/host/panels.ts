@@ -2,7 +2,7 @@ import type { TicgitClient } from "../cli/ticgitClient";
 import { flag, stringList, stringOrEmpty, trimmed } from "./fields";
 import type { RunResult, TicgitService } from "../service/ticgitService";
 import type { WebviewPort } from "./webviewPort";
-import { reviewMessage, usersMessage, writeupMessage } from "./wireState";
+import { type PanelView, reviewMessage, usersMessage, writeupMessage } from "./wireState";
 
 /**
  * The overflow-menu panels that read and write through `ti` (users ticket `b77885`, writeups
@@ -126,8 +126,8 @@ export function dispatchPanel(msg: PanelMessage, { service, webview, onWork }: P
       return read(c);
     };
   const writeups = (all: boolean) => (c: TicgitClient) => c.writeupList(all);
-  const writeupAnswer = (kind: "list" | "show") => (r: RunResult<string>) => writeupMessage(kind, r);
-  const reviewAnswer = (kind: "list" | "show") => (r: RunResult<string>) => reviewMessage(kind, r);
+  const writeupAnswer = (kind: PanelView) => (r: RunResult<string>) => writeupMessage(kind, r);
+  const reviewAnswer = (kind: PanelView) => (r: RunResult<string>) => reviewMessage(kind, r);
 
   switch (msg.command) {
     case "usersList":
