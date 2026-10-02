@@ -16,6 +16,7 @@
   --sel: color-mix(in srgb, var(--accent) 20%, transparent);
   --accent-weak: color-mix(in srgb, var(--accent) 16%, transparent);
   --chip-bg: color-mix(in srgb, var(--fg) 8%, transparent);
+  --danger: var(--vscode-errorForeground, #e05252);
   --ui: var(--vscode-font-family, system-ui, sans-serif);
   --mono: var(--vscode-editor-font-family, ui-monospace, monospace);
 }

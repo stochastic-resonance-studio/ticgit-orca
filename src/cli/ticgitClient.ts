@@ -4,7 +4,7 @@ import { join } from "node:path";
 import type { CommandResult, CommandRunner } from "./commandRunner";
 import { TicgitException } from "./ticgitException";
 import { parseSavedViews, type SavedView } from "./savedViews";
-import { parseHistory, parseStats, parseTicketJson, parseTicketList, parseUsers, type HistoryEntry, type Stats, type Ticket } from "./types";
+import { parseHistory, parseStats, parseTicketJson, parseTicketList, parseTicketsJson, parseUsers, type HistoryEntry, type Stats, type Ticket } from "./types";
 
 
 /** The `ti list` dimensions a saved view can round-trip; blank means unset. */
@@ -15,13 +15,15 @@ export interface ViewFilters {
   order?: string;
 }
 
-/** A Ticket to create; blank `assigned` and `parent` mean none. */
+/** A Ticket to create; blank `assigned`, `parent` and `dependsOn` mean none. */
 export interface NewTicket {
   title: string;
   description: string;
   tags: string[];
   assigned: string;
   parent: string;
+  /** Id of a Ticket the new one depends on (`--depends-on`, ticket `4f1eae`); a client parameter only, no form field. */
+  dependsOn?: string;
 }
 
 /**
@@ -257,6 +259,15 @@ export class TicgitClient {
     await this.exec(["close", id]);
   }
 
+  /**
+   * Permanently deletes Tickets, with their whole sub-issue subtree when `recursive`, and returns
+   * the ones `ti` reports removed (ticket `4f1eae`).
+   */
+  async deleteTickets(ids: string[], recursive = true): Promise<Ticket[]> {
+    const res = await this.exec(["delete", "-y", ...(recursive ? ["-r"] : []), "--json", ...ids]);
+    return parseTicketsJson(res.stdout);
+  }
+
   /** Assigns `email`, or clears the assignee when it is null. */
   async assign(id: string, email: string | null): Promise<void> {
     await this.exec(setOrClear("assign", email, id));
@@ -379,6 +390,7 @@ export class TicgitClient {
         ...(o.tags.length ? ["--tags", o.tags.join(",")] : []),
         ...(o.assigned ? ["--assigned", o.assigned] : []),
         ...(o.parent ? ["--subissue", o.parent] : []),
+        ...(o.dependsOn ? ["--depends-on", o.dependsOn] : []),
       ]),
     );
   }

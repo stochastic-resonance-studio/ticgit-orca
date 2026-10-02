@@ -653,11 +653,14 @@
       }],
       ['Remove from parent', function () {
         post({ command: 'setParent', id: t.id, value: '' });
-      }]
+      }],
+      ['Delete ticket…', function () {
+        post({ command: 'deleteTicket', id: t.id }); // the host confirms (ticket 4f1eae)
+      }, true]
     ];
     var pop = document.createElement('div'); pop.className = 'popover menu';
     pop.innerHTML = actions.map(function (a, i) {
-      return '<button type="button" class="pop-item" data-i="' + i + '">' + esc(a[0]) + '</button>';
+      return '<button type="button" class="pop-item' + (a[2] ? ' danger' : '') + '" data-i="' + i + '">' + esc(a[0]) + '</button>';
     }).join('');
     Array.prototype.forEach.call(pop.querySelectorAll('.pop-item'), function (b, i) {
       b.addEventListener('click', function (e) {
@@ -1807,7 +1810,7 @@
             if (!detailTrap) detailTrap = trapFocus(dov);
             var first = focusables(el('detailCard'))[0]; if (first) first.focus();
           }
-        }
+        } else if (boardDetailOpen) hideDetailOverlay(); // its Ticket is gone (deleted, ticket 4f1eae)
       } else { render(); }
     }
   });

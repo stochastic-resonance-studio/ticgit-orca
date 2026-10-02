@@ -107,6 +107,18 @@ export function dispatchInbound(msg: InboundMessage, ctx: DispatchContext): void
     case "close":
       onWork(service.mutate("close", (c) => c.close(msg.id)));
       break;
+    // Confirmed on the host, as webviews ignore window.confirm (ticket `4f1eae`). The open drawer
+    // closes by itself: its next re-fetch finds no Ticket and posts an empty detail.
+    case "deleteTicket": {
+      const title = service.state.tickets.find((t) => t.id === msg.id)?.title || msg.id;
+      const message = `Delete “${title}” and all of its sub-issues? This permanently removes the ticket from TicGit and cannot be undone.`;
+      onWork(
+        env.notifications
+          .confirm(message, "Delete")
+          .then((yes) => (yes ? service.mutate(undefined, (c) => c.deleteTickets([msg.id]).then(() => undefined)) : undefined)),
+      );
+      break;
+    }
     case "setParent":
       onWork(service.mutate(undefined, (c) => c.setParent(msg.id, msg.parent)));
       break;

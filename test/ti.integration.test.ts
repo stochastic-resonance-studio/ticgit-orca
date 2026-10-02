@@ -69,7 +69,7 @@ describe.skipIf(ti === null || git === null)("bridge over a real ti in a temp gi
     await sh("git", ["config", "user.email", EMAIL]);
     await sh("git", ["config", "user.name", "Integration Test"]);
     await sh(ti!, ["init"]);
-    h = createRealRunnerHarness({ root: repo, binaryPath: ti!, executables: [ti!], pathDirs: [dirname(ti!)], home: process.env.HOME }, runner);
+    h = createRealRunnerHarness({ root: repo, binaryPath: ti!, executables: [ti!], pathDirs: [dirname(ti!)], home: process.env.HOME, confirmAnswer: true }, runner);
   });
 
   afterAll(async () => {
@@ -278,5 +278,17 @@ describe.skipIf(ti === null || git === null)("bridge over a real ti in a temp gi
     expect(newNotifications).toEqual([
       { level: "info", message: "TicGit: No ticket to work on next.", buttons: [] },
     ]);
+  });
+
+  // ticket `4f1eae`: the last test of the suite, as it leaves the parent Ticket with one sub-issue
+  it("deletes a Ticket together with its whole sub-issue subtree", async () => {
+    const parent = byTitle("Fix the lexer").id;
+    expect(state().tickets).toHaveLength(2);
+
+    await h.send({ command: "deleteTicket", id: parent });
+
+    expect(h.confirmations().at(-1)!.message).toContain("Delete “Fix the lexer” and all of its sub-issues?");
+    expect(state().tickets).toEqual([]);
+    expect(h.notifications().filter((n) => n.level === "error")).toEqual([]);
   });
 });

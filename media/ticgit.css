@@ -316,6 +316,7 @@ body { margin:0; background:var(--ground); color:var(--fg); font-family:var(--ui
   padding: 4px 7px; border-radius: 4px; cursor: pointer; font-family: inherit;
 }
 .pop-item:hover { background: var(--sel); }
+.pop-item.danger { color: var(--danger); }
 .pop-clear { color: var(--muted); border-top: 1px solid var(--border); }
 .pop-row { display: flex; gap: 4px; align-items: center; }
 .pop-preset { min-width: 24px; text-align: center; background: var(--panel-2); border: 1px solid var(--border); }

@@ -93,6 +93,14 @@ export function parseTicketList(text: string): Ticket[] {
   return raw.map(parseTicket);
 }
 
+/**
+ * The Tickets of a `--json` array reply, as `ti delete` prints them; blank output (nothing
+ * deleted) is an empty list rather than a parse error (ticket `4f1eae`).
+ */
+export function parseTicketsJson(text: string): Ticket[] {
+  return text.trim() === "" ? [] : parseTicketList(text);
+}
+
 /** Tickets whose Status is open. Reads Status directly, never State. */
 export function countOpen(tickets: readonly Ticket[]): number {
   return tickets.filter((t) => t.status === "open").length;

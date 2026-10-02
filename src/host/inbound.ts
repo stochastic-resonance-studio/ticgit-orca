@@ -19,6 +19,7 @@ export type InboundMessage =
   | { command: "closeDetail" }
   | { command: "setState"; id: string; state: string; confirm: string } // `confirm` is a blocked-card warning, or ""
   | { command: "close"; id: string }
+  | { command: "deleteTicket"; id: string } // ticket `4f1eae`
   | { command: "assign"; id: string; assignee: string | null } // null clears the assignee
   | { command: "setPoints"; id: string; points: string }
   | { command: "comment"; id: string; text: string }
@@ -106,6 +107,8 @@ export function parseInbound(raw: unknown): InboundMessage | null {
       return id ? { command: "checkout", id } : null;
     case "close":
       return id ? { command: "close", id } : null;
+    case "deleteTicket": // ticket `4f1eae`
+      return id ? { command: "deleteTicket", id } : null;
     // `value` is the other Ticket of a Sub-issue or Dependency link (ticket `7ec184`); a
     // blank parent un-parents, while a dependency needs one.
     case "setParent":

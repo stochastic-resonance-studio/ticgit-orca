@@ -22,6 +22,11 @@ export function writeErrorText(rawMessage: string): Message | null {
     return { title: "Not a valid state", body: "That state isn't recognized by TicGit. Pick one of the offered states and retry." };
   if (m.includes("for '[points]'") || m.includes("invalid digit"))
     return { title: "Points must be a whole number", body: "Points takes a whole number (e.g. 3). Enter a number and retry." };
+  if (m.includes("cannot close")) // ticket `4f1eae`: open sub-issues or dependencies block a close
+    return {
+      title: "Can't close yet",
+      body: "This ticket still has open sub-issues or dependencies. Close or resolve those first, then retry (or force-close from the CLI with `ti close --force`).",
+    };
   return null;
 }
 
