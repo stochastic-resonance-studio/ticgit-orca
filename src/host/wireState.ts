@@ -20,6 +20,7 @@ function wireTicket(t: Ticket) {
     children: t.children,
     dependsOn: t.dependsOn,
     blocks: t.blocks,
+    subissues: t.subissues, // ticket `c5af65`
     tags: t.tags,
     code: t.code, // ticket `89bcec`
     meta: t.meta, // ticket `89bcec`

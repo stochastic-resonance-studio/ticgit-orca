@@ -13,8 +13,73 @@
     tip._t = setTimeout(function () { tip.classList.remove('show'); }, 1200);
   }
   function el(id) { return document.getElementById(id); }
+  // The block between the markdown markers is evaluated on its own by test/page.markdown.test.ts.
+  // --- markdown:begin ---
   function esc(s) { return String(s).replace(/[&<>"]/g, function (c) {
     return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]; }); }
+  // Inline markdown: escape first (so a description cannot inject HTML), protect code
+  // spans with placeholders (their text is never formatted further, and backticks inside
+  // bold survive), then bold, italic, strikethrough and links. Links are styled but never
+  // get an href: descriptions can come from imports, so they are untrusted (ticket `c5af65`).
+  // The url in the title is already escaped.
+  function mdInline(t) {
+    var codes = [];
+    t = esc(t).replace(/`([^`]+)`/g, function (_, c) {
+      return '\u0001' + (codes.push(c) - 1) + '\u0001';
+    });
+    t = t.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
+    t = t.replace(/__([^_]+)__/g, '<strong>$1</strong>');
+    t = t.replace(/\*([^*]+)\*/g, '<em>$1</em>');
+    t = t.replace(/(^|\s)_([^_]+)_(?=\s|$|[.,;:!?])/g, '$1<em>$2</em>');
+    t = t.replace(/~~([^~]+)~~/g, '<del>$1</del>');
+    t = t.replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, function (_, txt, url) {
+      return '<a class="md-link" title="' + url + '">' + txt + '</a>';
+    });
+    return t.replace(/\u0001(\d+)\u0001/g, function (_, n) { return '<code>' + codes[+n] + '</code>'; });
+  }
+  // Block-level markdown to HTML: fenced code, hr, ATX headings (level + 2, capped at h6),
+  // blockquotes (recursive), lists and paragraphs with <br> soft breaks.
+  function mdish(src) {
+    var lines = String(src).replace(/\r\n?/g, '\n').split('\n');
+    var out = [], i = 0;
+    var UL = /^\s*[-*+]\s+/, OL = /^\s*\d+[.)]\s+/, QUOTE = /^\s*>\s?/, HEAD = /^\s*(#{1,6})\s+(.*)$/;
+    var HR = /^\s*([-*_])(\s*\1){2,}\s*$/, FENCE = /^\s*```+/;
+    function list(tag, re) {
+      var items = [];
+      while (i < lines.length && re.test(lines[i])) { items.push(lines[i].replace(re, '')); i++; }
+      out.push('<' + tag + '>' + items.map(function (x) { return '<li>' + mdInline(x) + '</li>'; }).join('') + '</' + tag + '>');
+    }
+    while (i < lines.length) {
+      var ln = lines[i];
+      if (FENCE.test(ln)) {
+        var buf = []; i++;
+        while (i < lines.length && !/^\s*```+\s*$/.test(lines[i])) { buf.push(lines[i]); i++; }
+        i++; // skip the closing fence
+        out.push('<pre class="md-pre"><code>' + esc(buf.join('\n')) + '</code></pre>');
+        continue;
+      }
+      if (HR.test(ln)) { out.push('<hr class="md-hr">'); i++; continue; }
+      var h = ln.match(HEAD);
+      if (h) { var lvl = Math.min(h[1].length + 2, 6); out.push('<h' + lvl + ' class="md-h">' + mdInline(h[2]) + '</h' + lvl + '>'); i++; continue; }
+      if (QUOTE.test(ln)) {
+        var q = [];
+        while (i < lines.length && QUOTE.test(lines[i])) { q.push(lines[i].replace(QUOTE, '')); i++; }
+        out.push('<blockquote class="md-quote">' + mdish(q.join('\n')) + '</blockquote>');
+        continue;
+      }
+      if (UL.test(ln)) { list('ul', UL); continue; }
+      if (OL.test(ln)) { list('ol', OL); continue; }
+      if (/^\s*$/.test(ln)) { i++; continue; }
+      var para = [];
+      while (i < lines.length && !/^\s*$/.test(lines[i]) && !FENCE.test(lines[i]) && !HEAD.test(lines[i]) &&
+             !QUOTE.test(lines[i]) && !UL.test(lines[i]) && !OL.test(lines[i]) && !HR.test(lines[i])) {
+        para.push(lines[i]); i++;
+      }
+      out.push('<p>' + para.map(mdInline).join('<br>') + '</p>');
+    }
+    return out.join('');
+  }
+  // --- markdown:end ---
 
   // --- focus management (a11y) ---
   var FOCUSABLE = 'a[href],button:not([disabled]),input:not([disabled]),' +
@@ -66,12 +131,6 @@
     var name = String(email).split('@')[0].replace(/[^a-zA-Z0-9]/g, '');
     return (name.slice(0, 2) || '?').toUpperCase();
   }
-  function mdish(s) {
-    return esc(s).split('\n').map(function (p) {
-      return '<p>' + p.replace(/`([^`]+)`/g, '<code>$1</code>') + '</p>';
-    }).join('');
-  }
-
   var state = {
     tickets: [], roots: [], activeRoot: '', gitDisabled: false, filters: {},
     binaryMissing: false, initialized: true, error: '', loading: false,
@@ -1140,7 +1199,24 @@
     var found = null, list = state.tickets || [];
     for (var i = 0; i < list.length; i++) { if (list[i].id === id) { found = list[i]; break; } }
     var label = found ? found.title : ('#' + String(id).slice(0, 8));
-    return '<button class="rel-link" data-rel="' + esc(id) + '">' + esc(label) + '</button>';
+    // A status dot and the State in the tooltip when the target is loaded (ticket `c5af65`).
+    var tip = found && found.state ? ' title="' + esc(found.state) + '"' : '';
+    return (found ? dot(found) : '') + '<button class="rel-link" data-rel="' + esc(id) + '"' + tip + '>' + esc(label) + '</button>';
+  }
+  // Recursive sub-issue tree (the `subissues` array `ti show` emits, ticket `c5af65`). Nodes
+  // carry no Status, so the dot is the open one in the State's colour; only top-level nodes
+  // get the unlink button, wired after injection like the flat row's.
+  function subtreeNodes(nodes, topLevel) {
+    return '<ul class="subtree">' + nodes.map(function (n) {
+      var x = topLevel
+        ? '<button type="button" class="rel-x" data-unlink-child="' + esc(n.id) + '" title="Remove sub-issue">✕</button>'
+        : '';
+      var label = n.title || ('#' + String(n.id).slice(0, 8));
+      return '<li>' + dot({ state: n.state, status: 'open' }) +
+        '<button class="rel-link" data-rel="' + esc(n.id) + '"' + (n.state ? ' title="' + esc(n.state) + '"' : '') + '>' + esc(label) + '</button>' + x +
+        (n.subissues && n.subissues.length ? subtreeNodes(n.subissues, false) : '') +
+        '</li>';
+    }).join('') + '</ul>';
   }
   // Build one labeled row for a group of relation ids; returns '' when empty.
   // Read-only — used for "Blocks", which is derived from other tickets'
@@ -1167,13 +1243,19 @@
   // relations) so the ＋ sub-issue / ＋ depends on affordances stay reachable.
   function relationsSection(t) {
     var parentIds = t.parent ? [t.parent] : [];
+    // A Ticket from `ti show` carries the open-only `subissues` tree; one from the list has
+    // only child ids, so it falls back to the flat row (ticket `c5af65`).
+    var subRow = (t.subissues && t.subissues.length)
+      ? '<div class="rel-row"><span class="rel-lbl">Sub-issues</span>' +
+          '<div class="rel-items rel-tree">' + subtreeNodes(t.subissues, true) + '</div></div>'
+      : relRowEditable('Sub-issues', t.children, function (id) {
+          return 'data-unlink-child="' + esc(id) + '" title="Remove sub-issue"';
+        });
     var rows =
       relRowEditable('Parent', parentIds, function () {
         return 'data-unlink-parent="' + esc(t.id) + '" title="Remove parent"';
       }) +
-      relRowEditable('Sub-issues', t.children, function (id) {
-        return 'data-unlink-child="' + esc(id) + '" title="Remove sub-issue"';
-      }) +
+      subRow +
       relRowEditable('Depends on', t.dependsOn, function (id) {
         return 'data-unlink-dep="' + esc(id) + '" data-for="' + esc(t.id) + '" title="Remove dependency"';
       }) +

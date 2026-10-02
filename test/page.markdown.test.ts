@@ -1,0 +1,66 @@
+import { readFileSync } from "node:fs";
+import { describe, expect, it } from "vitest";
+
+// The page is one IIFE with no exports; the Markdown renderer sits between two marker comments
+// so it can be evaluated on its own (ticket `c5af65`).
+const js = readFileSync(new URL("../media/ticgit.js", import.meta.url), "utf8");
+const block = js.split("// --- markdown:begin ---")[1]?.split("// --- markdown:end ---")[0] ?? "";
+const { mdish, mdInline, esc } = new Function(`${block}\nreturn { mdish, mdInline, esc };`)() as {
+  mdish: (s: string) => string;
+  mdInline: (s: string) => string;
+  esc: (s: string) => string;
+};
+
+describe("page Markdown descriptions (ticket `c5af65`: spec ac9315 stories 11 to 13)", () => {
+  it("finds the renderer block", () => {
+    expect(block).not.toBe("");
+  });
+
+  it("escapes HTML and attribute-breaking text", () => {
+    const html = mdish('<script>alert(1)</script> <img src=x "onerror=y">');
+    expect(html).not.toContain("<script>");
+    expect(html).not.toContain("<img");
+    expect(html).toContain("&lt;script&gt;");
+    expect(html).toContain("&quot;onerror=y&quot;");
+  });
+
+  it("renders a link styled with no href, url escaped in the title", () => {
+    const html = mdInline('[docs](https://x.test/a?b=1&c="2")');
+    expect(html).toContain('<a class="md-link" title="https://x.test/a?b=1&amp;c=&quot;2&quot;">docs</a>');
+    expect(html).not.toContain("href");
+    expect(mdish("[x](javascript:alert(1))")).not.toContain("href");
+  });
+
+  it("keeps backticks inside bold and does not format inside code spans", () => {
+    expect(mdInline("**use `ti show`**")).toBe("<strong>use <code>ti show</code></strong>");
+    expect(mdInline("`a *b* c`")).toBe("<code>a *b* c</code>");
+  });
+
+  it("renders italic and strikethrough", () => {
+    expect(mdInline("*a* ~~b~~")).toBe("<em>a</em> <del>b</del>");
+  });
+
+  it("keeps newlines in a fenced block and escapes its content", () => {
+    const html = mdish("```ts\nline1\n  <b>line2</b>\n```");
+    expect(html).toBe('<pre class="md-pre"><code>line1\n  &lt;b&gt;line2&lt;/b&gt;</code></pre>');
+  });
+
+  it("renders headings two levels down, capped at h6, hr, lists and soft breaks", () => {
+    expect(mdish("# T")).toBe('<h3 class="md-h">T</h3>');
+    expect(mdish("###### T")).toBe('<h6 class="md-h">T</h6>');
+    expect(mdish("---")).toBe('<hr class="md-hr">');
+    expect(mdish("- a\n- b")).toBe("<ul><li>a</li><li>b</li></ul>");
+    expect(mdish("1. a\n2. b")).toBe("<ol><li>a</li><li>b</li></ol>");
+    expect(mdish("one\ntwo")).toBe("<p>one<br>two</p>");
+  });
+
+  it("renders nested blockquotes holding lists", () => {
+    const html = mdish("> intro\n> - a\n> - b\n>\n> > deep\n> > - c");
+    expect(html).toContain('<blockquote class="md-quote"><p>intro</p><ul><li>a</li><li>b</li></ul>');
+    expect(html).toContain('<blockquote class="md-quote"><p>deep</p><ul><li>c</li></ul></blockquote></blockquote>');
+  });
+
+  it("esc is the page escaper", () => {
+    expect(esc('<&>"')).toBe("&lt;&amp;&gt;&quot;");
+  });
+});

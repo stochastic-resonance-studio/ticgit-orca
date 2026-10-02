@@ -7,6 +7,17 @@ export interface Comment {
 }
 
 /**
+ * One open sub-issue in the recursive tree `ti show` and `ti next` emit (ticket `c5af65`);
+ * absent from `ti list`, so list rows carry an empty tree.
+ */
+export interface SubissueNode {
+  id: string;
+  title: string;
+  state: string;
+  subissues: SubissueNode[];
+}
+
+/**
  * A Ticket as `ti` reports it. `state` and `status` are carried through as
  * reported and never derived from each other (see CONTEXT.md); `status` is
  * "unknown" when `ti` does not report a recognised value (older `ti`).
@@ -25,6 +36,7 @@ export interface Ticket {
   children: string[];
   dependsOn: string[];
   blocks: string[];
+  subissues: SubissueNode[]; // ticket `c5af65`
   tags: string[];
   code: string; // ticket `89bcec`
   meta: Record<string, string>; // ticket `89bcec`
@@ -58,6 +70,14 @@ function parseComment(raw: any): Comment {
   return { author: str(raw?.author), addedAt: str(raw?.at), text: str(raw?.body) };
 }
 
+/** The tree of a `subissues` array; anything that is not an array gives [], malformed nodes are dropped. */
+function parseSubissues(v: unknown): SubissueNode[] {
+  if (!Array.isArray(v)) return [];
+  return v
+    .filter((n) => n && typeof n === "object" && !Array.isArray(n))
+    .map((n) => ({ id: str(n.id), title: str(n.title), state: str(n.state), subissues: parseSubissues(n.subissues) }));
+}
+
 function parseTicket(raw: any): Ticket {
   return {
     id: str(raw?.id),
@@ -73,6 +93,7 @@ function parseTicket(raw: any): Ticket {
     children: strList(raw?.children),
     dependsOn: strList(raw?.depends_on),
     blocks: strList(raw?.blocks),
+    subissues: parseSubissues(raw?.subissues),
     tags: strList(raw?.tags),
     code: str(raw?.code),
     meta: strRecord(raw?.meta),
