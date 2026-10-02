@@ -11,7 +11,7 @@ const { mdish, mdInline, esc } = new Function(`${block}\nreturn { mdish, mdInlin
   esc: (s: string) => string;
 };
 
-describe("page Markdown descriptions (ticket `c5af65`: spec ac9315 stories 11 to 13)", () => {
+describe("page Markdown descriptions (ticket c5af65: stories 11 to 13)", () => {
   it("finds the renderer block", () => {
     expect(block).not.toBe("");
   });
@@ -29,6 +29,13 @@ describe("page Markdown descriptions (ticket `c5af65`: spec ac9315 stories 11 to
     expect(html).toContain('<a class="md-link" title="https://x.test/a?b=1&amp;c=&quot;2&quot;">docs</a>');
     expect(html).not.toContain("href");
     expect(mdish("[x](javascript:alert(1))")).not.toContain("href");
+  });
+
+  it("does not read emphasis markers inside a link url", () => {
+    const html = mdInline("[a](https://x.test/a_b_c) and [**b**](https://x.test/*d*)");
+    expect(html).toContain('<a class="md-link" title="https://x.test/a_b_c">a</a>');
+    expect(html).toContain('<a class="md-link" title="https://x.test/*d*"><strong>b</strong></a>');
+    expect(html).not.toContain("<em>");
   });
 
   it("keeps backticks inside bold and does not format inside code spans", () => {

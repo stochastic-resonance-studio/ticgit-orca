@@ -30,13 +30,16 @@
     t = esc(t).replace(/`([^`]+)`/g, function (_, c) {
       return '\u0001' + (codes.push(c) - 1) + '\u0001';
     });
+    // Link urls are set aside too, so a `_` or `*` in a url is never read as emphasis (ticket `c5af65`).
+    var urls = [];
+    t = t.replace(/\]\(([^)\s]+)\)/g, function (_, u) { return '](\u0002' + (urls.push(u) - 1) + '\u0002)'; });
     t = t.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
     t = t.replace(/__([^_]+)__/g, '<strong>$1</strong>');
     t = t.replace(/\*([^*]+)\*/g, '<em>$1</em>');
     t = t.replace(/(^|\s)_([^_]+)_(?=\s|$|[.,;:!?])/g, '$1<em>$2</em>');
     t = t.replace(/~~([^~]+)~~/g, '<del>$1</del>');
-    t = t.replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, function (_, txt, url) {
-      return '<a class="md-link" title="' + url + '">' + txt + '</a>';
+    t = t.replace(/\[([^\]]+)\]\(\u0002(\d+)\u0002\)/g, function (_, txt, n) {
+      return '<a class="md-link" title="' + urls[+n] + '">' + txt + '</a>';
     });
     return t.replace(/\u0001(\d+)\u0001/g, function (_, n) { return '<code>' + codes[+n] + '</code>'; });
   }
@@ -761,7 +764,7 @@
         post({ command: 'setParent', id: t.id, value: '' });
       }],
       ['Delete ticket…', function () {
-        post({ command: 'deleteTicket', id: t.id }); // the host confirms (ticket 4f1eae)
+        post({ command: 'deleteTicket', id: t.id }); // the host confirms (ticket `4f1eae`)
       }, true]
     ];
     var pop = document.createElement('div'); pop.className = 'popover menu';
@@ -1936,7 +1939,7 @@
             if (!detailTrap) detailTrap = trapFocus(dov);
             var first = focusables(el('detailCard'))[0]; if (first) first.focus();
           }
-        } else if (boardDetailOpen) hideDetailOverlay(); // its Ticket is gone (deleted, ticket 4f1eae)
+        } else if (boardDetailOpen) hideDetailOverlay(); // its Ticket is gone (deleted, ticket `4f1eae`)
       } else { render(); }
     }
   });

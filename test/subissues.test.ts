@@ -17,7 +17,7 @@ const withTree = {
   ],
 };
 
-describe("subissues tree (ticket `c5af65`: spec ac9315 story 7)", () => {
+describe("subissues tree (ticket c5af65: story 7)", () => {
   it("parses a two-level tree from `ti show`", () => {
     const t = parseTicketJson(JSON.stringify(withTree));
     expect(t.subissues).toEqual([

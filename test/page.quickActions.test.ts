@@ -84,7 +84,7 @@ function load() {
   return { api, posted, opened, document, placed };
 }
 
-describe("page inline quick-actions (ticket `01eea3`: spec ac9315 stories 14 to 17)", () => {
+describe("page inline quick-actions (ticket 01eea3: stories 14 to 17)", () => {
   it("finds the quick-action block", () => {
     expect(block).not.toBe("");
   });

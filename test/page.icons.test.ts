@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
 // Static checks over the page text: the repo has no jsdom, so the sprite, the `ic()` helper and
-// every button template are read as source (ticket `909ec8`: spec ac9315 stories 18 and 19).
+// every button template are read as source (ticket `909ec8`; stories 18 and 19 of its spec, ticket `ac9315`).
 const read = (f: string) => readFileSync(new URL(`../media/${f}`, import.meta.url), "utf8");
 const html = read("ticgit.body.html");
 const js = read("ticgit.js");
@@ -22,7 +22,7 @@ function hasName(b: string): boolean {
   return /[^\s'+]/.test(text.replace(/^[^>]*>/, ""));
 }
 
-describe("page icon sprite (ticket `909ec8`: spec ac9315 stories 18 and 19)", () => {
+describe("page icon sprite (ticket 909ec8: stories 18 and 19)", () => {
   it("defines every symbol the ticket lists, once each", () => {
     const wanted = "all open close list board columns epic mine new add remove filter next refresh more kebab save trash stats writeups reviews users sync push import edit checkout comment priority points move link show promote init subtree parent blocked assignee".split(" ");
     for (const n of wanted) expect(symbols.filter((s) => s === n), n).toHaveLength(1);
