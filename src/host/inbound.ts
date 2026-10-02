@@ -22,6 +22,7 @@ export type InboundMessage =
   | { command: "deleteTicket"; id: string } // ticket `4f1eae`
   | { command: "assign"; id: string; assignee: string | null } // null clears the assignee
   | { command: "setPoints"; id: string; points: string }
+  | { command: "setPriority"; id: string; priority: string } // blank clears; ticket `01eea3`
   | { command: "comment"; id: string; text: string }
   | { command: "setCode"; id: string; code: string } // ticket `89bcec`
   | { command: "setMeta"; id: string; field: string; value: string } // ticket `89bcec`
@@ -93,6 +94,8 @@ export function parseInbound(raw: unknown): InboundMessage | null {
       return id ? { command: "assign", id, assignee: val || null } : null;
     case "setPoints":
       return id && val ? { command: "setPoints", id, points: val } : null;
+    case "setPriority": // a blank value clears the priority (ticket `01eea3`)
+      return id ? { command: "setPriority", id, priority: val } : null;
     case "comment":
       return id && val ? { command: "comment", id, text: value } : null;
     case "setCode": {

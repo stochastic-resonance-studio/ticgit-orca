@@ -92,6 +92,9 @@ export function dispatchInbound(msg: InboundMessage, ctx: DispatchContext): void
     case "setPoints":
       onWork(service.mutate(undefined, (c) => c.setPoints(msg.id, msg.points)));
       break;
+    case "setPriority": // ticket `01eea3`
+      onWork(service.mutate(undefined, (c) => c.setPriority(msg.id, msg.priority)));
+      break;
     case "comment":
       onWork(service.mutate(undefined, (c) => c.comment(msg.id, msg.text)));
       break;

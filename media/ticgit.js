@@ -336,7 +336,7 @@
       '<div class="bcard-title">' + esc(t.title) + relBadges(t, byId) + '</div>' +
       '<div class="bcard-foot">' +
         '<span class="bcard-id copyid" title="Double-click to copy id" data-copy="' + esc(t.id) + '" aria-hidden="true">#' + esc(idShort) + '</span>' +
-        (t.priority ? '<span class="bcard-pri" aria-hidden="true" title="Priority">P' + esc(t.priority) + '</span>' : '') +
+        priChipHtml('bcard-pri', t) +
         '<button type="button" class="bcard-move" data-act="move" aria-label="Move to column">⇄</button>' +
         '<button type="button" class="bcard-assign" data-act="assign" aria-label="Set assignee">' +
           (t.assigned ? esc(initials(t.assigned)) : '·') + '</button>' +
@@ -523,6 +523,51 @@
     ok.addEventListener('click', function (e) { e.stopPropagation(); var v = inp.value.trim(); if (v) post({ command: 'setPoints', id: id, value: v }); closePop(); });
     placePop(pop, anchor);
   }
+  // --- quick-actions:begin ---
+  // Inline quick-actions (ticket `01eea3`). A list row carries data-id like a board card, so the
+  // card popovers work against it unchanged with the chip as anchor. The block is evaluated on
+  // its own by test/page.quickActions.test.ts.
+  // Priority is numeric, lower is more important; P· is the empty chip.
+  function priChipHtml(cls, t) {
+    return '<button type="button" class="' + cls + (t.priority ? '' : ' none') + '" data-act="pri" aria-label="Set priority">' +
+      (t.priority ? 'P' + esc(t.priority) : 'P·') + '</button>';
+  }
+  function rowChipsHtml(t) {
+    return priChipHtml('pri', t) +
+      '<button type="button" class="who' + (t.assigned ? '' : ' none') + '" data-act="assign" aria-label="Set assignee">' +
+        (t.assigned ? esc(initials(t.assigned)) : '·') + '</button>' +
+      '<button type="button" class="pts" data-act="points" aria-label="Set points">' + (t.points ? esc(t.points) : '–') + '</button>' +
+      '<button type="button" class="kebab mv" data-act="move" aria-label="Change status">⇄</button>';
+  }
+  // Presets 1 to 3 plus a free input; unlike points, a blank value is valid and clears.
+  function openPriorityPopover(card, anchor) {
+    if (togglePop(anchor)) return;
+    closePop();
+    var id = card.getAttribute('data-id');
+    var pop = document.createElement('div'); pop.className = 'popover';
+    var presets = [1, 2, 3].map(function (n) { return '<button class="pop-item pop-preset" data-v="' + n + '">P' + n + '</button>'; }).join('');
+    pop.innerHTML = '<div class="pop-row">' + presets + '</div>' +
+      '<div class="pop-row"><input class="pop-input" type="text" placeholder="pri"/><button class="pop-ok">Set</button></div>' +
+      '<button class="pop-item pop-clear" data-v="">Clear priority</button>';
+    Array.prototype.forEach.call(pop.querySelectorAll('.pop-preset'), function (b) {
+      b.addEventListener('click', function (e) { e.stopPropagation(); post({ command: 'setPriority', id: id, value: b.getAttribute('data-v') }); closePop(); });
+    });
+    var clr = pop.querySelector('.pop-clear');
+    clr.addEventListener('click', function (e) { e.stopPropagation(); post({ command: 'setPriority', id: id, value: '' }); closePop(); });
+    var inp = pop.querySelector('.pop-input'), ok = pop.querySelector('.pop-ok');
+    inp.addEventListener('click', function (e) { e.stopPropagation(); });
+    ok.addEventListener('click', function (e) { e.stopPropagation(); post({ command: 'setPriority', id: id, value: inp.value.trim() }); closePop(); });
+    placePop(pop, anchor);
+  }
+  // Each handler stops propagation so a chip click neither selects the row nor reaches the
+  // row's drag-to-nest arming (that bails on any [data-act] target).
+  function wireRowChips(li) {
+    [['pri', openPriorityPopover], ['assign', openAssignPopover], ['points', openPointsPopover], ['move', openMovePopover]].forEach(function (p) {
+      var btn = li.querySelector('[data-act="' + p[0] + '"]');
+      if (btn) btn.onclick = function (e) { e.stopPropagation(); p[1](li, btn); };
+    });
+  }
+  // --- quick-actions:end ---
   // All ids reachable from t by walking `children` — used to keep the
   // sub-issue picker from offering a ticket that's already nested under t
   // (re-parenting one of t's own descendants back onto t is a no-op at best
@@ -875,6 +920,8 @@
       if (pts) pts.addEventListener('click', function (e) { e.stopPropagation(); openPointsPopover(card, pts); });
       var mv = card.querySelector('[data-act="move"]');
       if (mv) mv.addEventListener('click', function (e) { e.stopPropagation(); openMovePopover(card, mv); });
+      var pri = card.querySelector('[data-act="pri"]');
+      if (pri) pri.addEventListener('click', function (e) { e.stopPropagation(); openPriorityPopover(card, pri); });
       var keb = card.querySelector('[data-act="kebab"]');
       if (keb) {
         // The card's own mousedown handler above already skips arming a drag
@@ -1113,16 +1160,10 @@
         '<span class="main"><div class="title">' + esc(t.title) + relBadges(t, byId) + '</div>' +
           '<div class="sub"><span class="id copyid" title="Double-click to copy id" data-copy="' + esc(t.id) + '">#' + esc(idShort) + '</span>' + chip(t.state) +
             (t.milestone ? '<span>· ' + esc(t.milestone) + '</span>' : '') + '</div></span>' +
-        // The right column: decorative metrics are aria-hidden because the row's
-        // aria-label already announces priority/assignee/points; the kebab is a
-        // real interactive control, so it stays exposed with its own label
-        // (was previously buried under aria-hidden on the wrapper). Mirrors the
-        // board card, where only the decorative spans carry aria-hidden.
-        '<span class="right">' +
-          (t.priority ? '<span class="pri" aria-hidden="true" title="Priority">P' + esc(t.priority) + '</span>' : '') +
-          (t.assigned ? '<span class="who" aria-hidden="true">' + esc(initials(t.assigned)) + '</span>'
-                      : '<span class="who none" aria-hidden="true">·</span>') +
-          '<span class="pts" aria-hidden="true">' + (t.points ? esc(t.points) : '–') + '</span>' +
+        // The right column: priority / assignee / points / status are quick-action buttons
+        // (ticket `01eea3`), each with its own aria-label on top of the row's summary one; the
+        // ✓ close and ⋮ kebab are likewise real controls.
+        '<span class="right">' + rowChipsHtml(t) +
           (statusOf(t) === 'open' ? '<button type="button" class="kebab rowclose" data-act="close" aria-label="Close ticket" title="Close ticket">✓</button>' : '') +
           '<button type="button" class="kebab" data-act="kebab" aria-label="Relationship actions">⋮</button></span>';
       // renderList() rebuilds every row, so after selecting we re-focus the
@@ -1175,6 +1216,7 @@
       if (closeEl) closeEl.onclick = function (e) {
         e.stopPropagation(); post({ command: 'close', id: t.id });
       };
+      wireRowChips(li);
       // Arm a possible drag-to-nest (Task 13). Left button only; bail for the
       // kebab/other [data-act] controls and the disclosure triangle so they
       // keep handling their own clicks untouched. Actual dragging only starts

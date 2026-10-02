@@ -24,6 +24,9 @@ describe("single-field writes through the webview bridge", () => {
     ["assign", { id: ID, value: "you@example.com" }, ["assign", "you@example.com", "--ticket", ID]],
     ["assign", { id: ID, value: "" }, ["assign", "--clear", "--ticket", ID]],
     ["setPoints", { id: ID, value: "5" }, ["points", "5", "--ticket", ID]],
+    ["setPriority", { id: ID, value: "2" }, ["priority", "2", "--ticket", ID]],
+    ["setPriority", { id: ID, value: "" }, ["priority", "--clear", "--ticket", ID]],
+    ["setPriority", { id: ID }, ["priority", "--clear", "--ticket", ID]],
     ["comment", { id: ID, value: "looking into it" }, ["comment", "--ticket", ID, "--", "looking into it"]],
     ["comment", { id: ID, value: "-1 on this" }, ["comment", "--ticket", ID, "--", "-1 on this"]],
     ["checkout", { id: ID }, ["checkout", ID]],
@@ -129,6 +132,8 @@ describe("single-field writes through the webview bridge", () => {
     await h.send({ command: "setState", id: "", value: "review" });
     await h.send({ command: "setState", id: ID, value: "  " });
     await h.send({ command: "setPoints", id: ID });
+    await h.send({ command: "setPriority", value: "2" });
+    await h.send({ command: "setPriority", id: "  ", value: "2" });
     await h.send({ command: "comment", id: ID, value: "   " });
     await h.send({ command: "checkout" });
     await h.send({ command: "close" });
