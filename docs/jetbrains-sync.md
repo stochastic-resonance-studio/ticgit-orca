@@ -6,14 +6,15 @@ The frontend was originally forked from the JetBrains plugin's `ticgit.html/.css
 
 ## Last-Synced Commit
 
-- **Synced commit**: `53380e5` (`53380e58e8779d6eb28d6379911fdb9c3be585f5`)
-- **Ported delta**: `54e240e..53380e5` (tickets `692da4`, `b31e9a`, `6c4b6d`, `d449a1`, `89bcec`, `e1d31f`, `b77885`, `b4c4f4`, `7d6ec6`, `30ae11`, under spec `8bb06c`)
-- **Previous delta**: `ceb44e4..54e240e` (tickets `4d408a`, `53123a`, `72f66e`, recorded in `503747` under epic `5c6f44`)
+- **Synced commit**: `9690a61` (`9690a61c944dd1bd788b935ff8b066fc49cf6e42`)
+- **Ported delta**: `53380e5..9690a61` (tickets `4f1eae`, `c5af65`, `01eea3`, `909ec8`, `039486`, under spec `ac9315`)
+- **Previous delta**: `54e240e..53380e5` (tickets `692da4`, `b31e9a`, `6c4b6d`, `d449a1`, `89bcec`, `e1d31f`, `b77885`, `b4c4f4`, `7d6ec6`, `30ae11`, under spec `8bb06c`)
+- **Earlier delta**: `ceb44e4..54e240e` (tickets `4d408a`, `53123a`, `72f66e`, recorded in `503747` under epic `5c6f44`)
 
 To inspect changes introduced in JetBrains since this commit:
 
 ```sh
-git -C ../ticgit-jetbrains log 53380e5..HEAD -- src/main/resources/toolwindow src/main/kotlin
+git -C ../ticgit-jetbrains log 9690a61..HEAD -- src/main/resources/toolwindow src/main/kotlin
 ```
 
 Generic form for any `<sha>`:
@@ -41,6 +42,10 @@ The following JetBrains-specific components and changes are intentionally exclud
 5. **`setStatus` Removal**: The JetBrains plugin removed a dead `setStatus` client method. The VS Code extension never implemented `setStatus` (there is no `ti status` CLI command; ticket status is derived from State as documented in `CONTEXT.md`), so there was no counterpart to remove.
 6. **Polling auto-refresh (JetBrains 0.4.0)**: JetBrains refreshes its tool window on a timer (`RefreshPolicy`, the persisted auto-refresh settings and their settings UI, commits `f676671`, `654b589`, `ed492de`, `42f44d8`, `f734e22`, `a35a9c4`). The VS Code extension keeps the view live with a file-system watcher on the git-meta files plus a refresh when the view regains focus (ticket `e05235`), so a polling timer would duplicate it.
 7. **JetBrains release/changelog commits**: `ce5dcf6`, `333bc45`, `0b127f6`, `53380e5` are not applicable (the VS Code repo has no changelog).
+8. **JS-rendered hover tooltips (JetBrains `019b45f`)**: JCEF off-screen rendering ignores native `title`, so JetBrains renders tooltips in JS. VS Code webviews show native `title` tooltips, so the icons port (ticket `909ec8`, under spec `ac9315`) deliberately deviates: it keeps the `title` attributes and adds no JS tooltips.
+9. **JetBrains release/changelog commits (0.5.0 to 0.5.2)**: `749a297`, `28ead38`, `c0a661c`, `9690a61` are not applicable.
+
+Note: the `ti next` ordering change (`deferred`/`backlog` tags, `--include-deferred`) and `ti hook` live in the `ti` repo and are not yet in JetBrains, so VS Code only inherits the ordering from the CLI (spec `ac9315`).
 
 ## Sync Procedure for Future Ports
 
