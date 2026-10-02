@@ -60,11 +60,12 @@ function load() {
   const document = fakeDocument();
   const placed: unknown[] = [];
   const api = new Function(
-    "esc", "initials", "post", "togglePop", "closePop", "placePop", "document",
+    "esc", "ic", "initials", "post", "togglePop", "closePop", "placePop", "document",
     "openAssignPopover", "openPointsPopover", "openMovePopover",
     `${block}\nreturn { rowChipsHtml, priChipHtml, openPriorityPopover, wireRowChips };`,
   )(
     (s: string) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!),
+    (n: string) => `<svg class="ic" aria-hidden="true"><use href="#ic-${n}"></use></svg>`,
     (s: string) => s.slice(0, 2).toUpperCase(),
     (m: Record<string, unknown>) => posted.push(m),
     () => false,
@@ -95,24 +96,25 @@ describe("page inline quick-actions (ticket `01eea3`: spec ac9315 stories 14 to 
     expect(html.match(/<button type="button"/g)).toHaveLength(4);
     expect(html).not.toContain("<span");
     for (const label of ["Set priority", "Set assignee", "Set points", "Change status"]) expect(html).toContain(`aria-label="${label}"`);
-    expect(html).toContain(">P2<");
-    expect(html).toContain(">AN<");
-    expect(html).toContain(">5<");
+    expect(html).toContain("P2</button>");
+    expect(html).toContain("AN</button>");
+    expect(html).toContain("5</button>");
   });
 
   it("shows the empty chips as P·, ·, – and a none class", () => {
     const { api } = load();
     const html = api.rowChipsHtml({});
     expect(html).toContain('class="pri none"');
-    expect(html).toContain(">P·<");
+    expect(html).toContain("P·</button>");
     expect(html).toContain('class="who none"');
-    expect(html).toContain(">–<");
+    expect(html).toContain("–</button>");
   });
 
   it("renders the board card priority chip as a button", () => {
     const { api } = load();
     expect(api.priChipHtml("bcard-pri", { priority: "1" })).toBe(
-      '<button type="button" class="bcard-pri" data-act="pri" aria-label="Set priority">P1</button>',
+      '<button type="button" class="bcard-pri" data-act="pri" aria-label="Set priority" title="Set priority">' +
+        '<svg class="ic" aria-hidden="true"><use href="#ic-priority"></use></svg>P1</button>',
     );
     expect(api.priChipHtml("bcard-pri", {})).toContain('class="bcard-pri none"');
   });

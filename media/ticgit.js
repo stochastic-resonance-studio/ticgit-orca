@@ -13,6 +13,9 @@
     tip._t = setTimeout(function () { tip.classList.remove('show'); }, 1200);
   }
   function el(id) { return document.getElementById(id); }
+  // One sprite of <symbol>s sits at the top of the body (ticket `909ec8`). Icons are decorative, so
+  // every button keeps its own aria-label or text, and they take the theme colour via currentColor.
+  function ic(n) { return '<svg class="ic" aria-hidden="true"><use href="#ic-' + n + '"></use></svg>'; }
   // The block between the markdown markers is evaluated on its own by test/page.markdown.test.ts.
   // --- markdown:begin ---
   function esc(s) { return String(s).replace(/[&<>"]/g, function (c) {
@@ -194,11 +197,9 @@
 
   // Badge cluster: sub-issue progress pill, parent chip, blocked lock / depends
   // marker. Returns '' when relationship badges are disabled in settings.
-  // Small inline SVGs (render deterministically in JCEF/Chromium, unlike exotic
-  // glyphs which show as tofu in the IDE font). 1em, inherit color via currentColor.
-  var SVG_SUB = '<svg class="ricon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M2.5 3.5h11"/><path d="M6 8h7.5"/><path d="M6 12.5h7.5"/></svg>';
-  var SVG_PAR = '<svg class="ricon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3v6a2 2 0 0 0 2 2h5"/><path d="M9 8l3 3-3 3"/></svg>';
-  var SVG_BLK = '<svg class="ricon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="8" cy="8" r="6"/><path d="M4 4l8 8"/></svg>';
+  var SVG_SUB = ic('subtree');
+  var SVG_PAR = ic('parent');
+  var SVG_BLK = ic('blocked');
 
   function relBadges(t, byId) {
     if (!cfg.showRelationshipBadges) return '';
@@ -337,12 +338,12 @@
       '<div class="bcard-foot">' +
         '<span class="bcard-id copyid" title="Double-click to copy id" data-copy="' + esc(t.id) + '" aria-hidden="true">#' + esc(idShort) + '</span>' +
         priChipHtml('bcard-pri', t) +
-        '<button type="button" class="bcard-move" data-act="move" aria-label="Move to column">⇄</button>' +
-        '<button type="button" class="bcard-assign" data-act="assign" aria-label="Set assignee">' +
-          (t.assigned ? esc(initials(t.assigned)) : '·') + '</button>' +
-        '<button type="button" class="bcard-pts" data-act="points" aria-label="Set points">' +
-          (t.points ? esc(t.points) : '–') + '</button>' +
-        '<button type="button" class="kebab" data-act="kebab" aria-label="Relationship actions">⋮</button>' +
+        '<button type="button" class="bcard-move" data-act="move" aria-label="Move to column" title="Change status">' + ic('move') + '</button>' +
+        '<button type="button" class="bcard-assign" data-act="assign" aria-label="Set assignee" title="Set assignee">' +
+          ic('assignee') + (t.assigned ? esc(initials(t.assigned)) : '·') + '</button>' +
+        '<button type="button" class="bcard-pts" data-act="points" aria-label="Set points" title="Set points">' +
+          ic('points') + (t.points ? esc(t.points) : '–') + '</button>' +
+        '<button type="button" class="kebab" data-act="kebab" aria-label="Relationship actions" title="Relationship actions">' + ic('kebab') + '</button>' +
       '</div>' +
     '</div>';
   }
@@ -501,7 +502,7 @@
     var pop = document.createElement('div'); pop.className = 'popover';
     pop.innerHTML =
       emails.map(function (e) { return '<button class="pop-item" data-v="' + esc(e) + '">' + esc(e) + '</button>'; }).join('') +
-      '<button class="pop-item pop-clear" data-v="">Unassign</button>';
+      '<button class="pop-item pop-clear" data-v="" title="Unassign">' + ic('remove') + 'Unassign</button>';
     Array.prototype.forEach.call(pop.querySelectorAll('.pop-item'), function (b) {
       b.addEventListener('click', function (e) { e.stopPropagation(); post({ command: 'assign', id: id, value: b.getAttribute('data-v') }); closePop(); });
     });
@@ -514,7 +515,7 @@
     var pop = document.createElement('div'); pop.className = 'popover';
     var presets = [1, 2, 3, 5, 8].map(function (n) { return '<button class="pop-item pop-preset" data-v="' + n + '">' + n + '</button>'; }).join('');
     pop.innerHTML = '<div class="pop-row">' + presets + '</div>' +
-      '<div class="pop-row"><input class="pop-input" type="text" placeholder="pts"/><button class="pop-ok">Set</button></div>';
+      '<div class="pop-row"><input class="pop-input" type="text" placeholder="pts"/><button class="pop-ok" title="Set value">' + ic('save') + 'Set</button></div>';
     Array.prototype.forEach.call(pop.querySelectorAll('.pop-preset'), function (b) {
       b.addEventListener('click', function (e) { e.stopPropagation(); post({ command: 'setPoints', id: id, value: b.getAttribute('data-v') }); closePop(); });
     });
@@ -529,15 +530,16 @@
   // its own by test/page.quickActions.test.ts.
   // Priority is numeric, lower is more important; P· is the empty chip.
   function priChipHtml(cls, t) {
-    return '<button type="button" class="' + cls + (t.priority ? '' : ' none') + '" data-act="pri" aria-label="Set priority">' +
-      (t.priority ? 'P' + esc(t.priority) : 'P·') + '</button>';
+    return '<button type="button" class="' + cls + (t.priority ? '' : ' none') + '" data-act="pri" aria-label="Set priority" title="Set priority">' +
+      ic('priority') + (t.priority ? 'P' + esc(t.priority) : 'P·') + '</button>';
   }
   function rowChipsHtml(t) {
     return priChipHtml('pri', t) +
-      '<button type="button" class="who' + (t.assigned ? '' : ' none') + '" data-act="assign" aria-label="Set assignee">' +
-        (t.assigned ? esc(initials(t.assigned)) : '·') + '</button>' +
-      '<button type="button" class="pts" data-act="points" aria-label="Set points">' + (t.points ? esc(t.points) : '–') + '</button>' +
-      '<button type="button" class="kebab mv" data-act="move" aria-label="Change status">⇄</button>';
+      '<button type="button" class="who' + (t.assigned ? '' : ' none') + '" data-act="assign" aria-label="Set assignee" title="Set assignee">' +
+        ic('assignee') + (t.assigned ? esc(initials(t.assigned)) : '·') + '</button>' +
+      '<button type="button" class="pts" data-act="points" aria-label="Set points" title="Set points">' +
+        ic('points') + (t.points ? esc(t.points) : '–') + '</button>' +
+      '<button type="button" class="kebab mv" data-act="move" aria-label="Change status" title="Change status">' + ic('move') + '</button>';
   }
   // Presets 1 to 3 plus a free input; unlike points, a blank value is valid and clears.
   function openPriorityPopover(card, anchor) {
@@ -547,8 +549,8 @@
     var pop = document.createElement('div'); pop.className = 'popover';
     var presets = [1, 2, 3].map(function (n) { return '<button class="pop-item pop-preset" data-v="' + n + '">P' + n + '</button>'; }).join('');
     pop.innerHTML = '<div class="pop-row">' + presets + '</div>' +
-      '<div class="pop-row"><input class="pop-input" type="text" placeholder="pri"/><button class="pop-ok">Set</button></div>' +
-      '<button class="pop-item pop-clear" data-v="">Clear priority</button>';
+      '<div class="pop-row"><input class="pop-input" type="text" placeholder="pri"/><button class="pop-ok" title="Set value">' + ic('save') + 'Set</button></div>' +
+      '<button class="pop-item pop-clear" data-v="" title="Clear priority">' + ic('remove') + 'Clear priority</button>';
     Array.prototype.forEach.call(pop.querySelectorAll('.pop-preset'), function (b) {
       b.addEventListener('click', function (e) { e.stopPropagation(); post({ command: 'setPriority', id: id, value: b.getAttribute('data-v') }); closePop(); });
     });
@@ -654,14 +656,14 @@
       for (var i = 0; i < list.length; i++) { if (list[i].id === newTicketParentId) { found = list[i]; break; } }
       var label = found ? found.title : ('#' + String(newTicketParentId).slice(0, 8));
       box.innerHTML = '<span class="rel-item"><span class="rel-link">' + esc(label) + '</span>' +
-        '<button type="button" class="rel-x" data-act="clearnewparent" id="newParentClear" title="Remove parent">✕</button></span>';
+        '<button type="button" class="rel-x" data-act="clearnewparent" id="newParentClear" title="Remove parent">' + ic('remove') + '</button></span>';
       var clear = el('newParentClear');
       if (clear) clear.onclick = function (e) { e.stopPropagation(); newTicketParentId = null; renderNewParentField(); };
     } else {
       // data-act marks this as an action trigger so the global outside-click
       // handler (which closes any open popover) doesn't treat the click that
       // opens ticketPicker as an "outside" click and immediately close it.
-      box.innerHTML = '<button type="button" class="rel-add" data-act="addnewparent" id="newParentBtn">＋ parent</button>';
+      box.innerHTML = '<button type="button" class="rel-add" data-act="addnewparent" id="newParentBtn" title="Add parent">' + ic('add') + 'parent</button>';
       var btn = el('newParentBtn');
       if (btn) btn.onclick = function (e) {
         e.stopPropagation();
@@ -968,7 +970,7 @@
       '<span class="crumb-label">' + esc(parent.title) + '</span>' +
       '<span class="crumb-sep" aria-hidden="true">▸</span>' +
       '<span class="crumb-n">' + n + (n === 1 ? ' sub-issue' : ' sub-issues') + '</span>' +
-      '<button type="button" class="crumb-x" aria-label="Clear sub-issue filter" title="Clear filter">✕</button>' +
+      '<button type="button" class="crumb-x" aria-label="Clear sub-issue filter" title="Clear filter">' + ic('remove') + '</button>' +
     '</span>';
     var x = c.querySelector('.crumb-x');
     if (x) x.onclick = function (e) { e.stopPropagation(); state.subtreeFilter = null; render(); };
@@ -1164,8 +1166,8 @@
         // (ticket `01eea3`), each with its own aria-label on top of the row's summary one; the
         // ✓ close and ⋮ kebab are likewise real controls.
         '<span class="right">' + rowChipsHtml(t) +
-          (statusOf(t) === 'open' ? '<button type="button" class="kebab rowclose" data-act="close" aria-label="Close ticket" title="Close ticket">✓</button>' : '') +
-          '<button type="button" class="kebab" data-act="kebab" aria-label="Relationship actions">⋮</button></span>';
+          (statusOf(t) === 'open' ? '<button type="button" class="kebab rowclose" data-act="close" aria-label="Close ticket" title="Close ticket">' + ic('close') + '</button>' : '') +
+          '<button type="button" class="kebab" data-act="kebab" aria-label="Relationship actions" title="Relationship actions">' + ic('kebab') + '</button></span>';
       // renderList() rebuilds every row, so after selecting we re-focus the
       // freshly-created node for this ticket — otherwise a keyboard Enter drops
       // focus to <body> and the user loses their place.
@@ -1251,7 +1253,7 @@
   function subtreeNodes(nodes, topLevel) {
     return '<ul class="subtree">' + nodes.map(function (n) {
       var x = topLevel
-        ? '<button type="button" class="rel-x" data-unlink-child="' + esc(n.id) + '" title="Remove sub-issue">✕</button>'
+        ? '<button type="button" class="rel-x" data-unlink-child="' + esc(n.id) + '" title="Remove sub-issue">' + ic('remove') + '</button>'
         : '';
       var label = n.title || ('#' + String(n.id).slice(0, 8));
       return '<li>' + dot({ state: n.state, status: 'open' }) +
@@ -1276,7 +1278,7 @@
     if (!ids || !ids.length) return '';
     var items = ids.map(function (id) {
       return '<span class="rel-item">' + relLink(id) +
-        '<button type="button" class="rel-x" ' + xAttr(id) + '>✕</button></span>';
+        '<button type="button" class="rel-x" ' + xAttr(id) + ' title="Remove">' + ic('remove') + '</button></span>';
     }).join('');
     return '<div class="rel-row"><span class="rel-lbl">' + esc(label) + '</span>' +
            '<span class="rel-items">' + items + '</span></div>';
@@ -1303,8 +1305,8 @@
       }) +
       relRow('Blocks', t.blocks);
     var actions = '<div class="rel-actions">' +
-        '<button type="button" class="rel-add" data-act="addparent" data-addparent="' + esc(t.id) + '">＋ sub-issue</button>' +
-        '<button type="button" class="rel-add" data-act="adddep" data-adddep="' + esc(t.id) + '">＋ depends on</button>' +
+        '<button type="button" class="rel-add" data-act="addparent" data-addparent="' + esc(t.id) + '" title="Add sub-issue">' + ic('add') + 'sub-issue</button>' +
+        '<button type="button" class="rel-add" data-act="adddep" data-adddep="' + esc(t.id) + '" title="Add dependency">' + ic('add') + 'depends on</button>' +
       '</div>';
     return '<div class="relations"><p class="lbl">Relations</p>' + rows + actions + '</div>';
   }
@@ -1320,7 +1322,7 @@
     var h = state.detailHistory;
     var body;
     if (!h || h.id !== t.id) {
-      body = '<button type="button" class="tbtn histShow" data-histfor="' + esc(t.id) + '">Show history</button>';
+      body = '<button type="button" class="tbtn histShow" data-histfor="' + esc(t.id) + '" title="Show history">' + ic('show') + 'Show history</button>';
     } else if (h.error) {
       body = '<span class="empty">Error: ' + esc(h.error) + '</span>';
     } else if (!h.entries.length) {
@@ -1347,7 +1349,7 @@
     return '<div class="codeSec"><p class="lbl">Code</p>' + cur +
       '<div class="row-inline">' +
         '<input class="codeInput" type="text" placeholder="https://host/path:branch (blank clears)" value="' + esc(t.code || '') + '" />' +
-        '<button type="button" class="tbtn codeSet">Set</button>' +
+        '<button type="button" class="tbtn codeSet" title="Set code field">' + ic('link') + 'Set</button>' +
       '</div></div>';
   }
   // Custom metadata (ti meta, ticket `89bcec`): key/value rows + an add form. "Clear" writes an
@@ -1358,14 +1360,14 @@
     var rows = keys.map(function (k) {
       return '<div class="meta-row"><span class="meta-k">' + esc(k) + '</span>' +
         '<span class="meta-v">' + esc(m[k]) + '</span>' +
-        '<button type="button" class="meta-del" data-metak="' + esc(k) + '" title="Clear field">✕</button></div>';
+        '<button type="button" class="meta-del" data-metak="' + esc(k) + '" title="Clear field">' + ic('remove') + '</button></div>';
     }).join('');
     return '<div class="metaSec"><p class="lbl">Metadata</p>' +
       (rows || '<span class="empty">No metadata</span>') +
       '<div class="row-inline meta-add">' +
         '<input class="metaKey" type="text" placeholder="field" />' +
         '<input class="metaVal" type="text" placeholder="value" />' +
-        '<button type="button" class="tbtn metaAdd">Add</button>' +
+        '<button type="button" class="tbtn metaAdd" title="Add field">' + ic('add') + 'Add</button>' +
       '</div></div>';
   }
   function renderDetail(target) {
@@ -1399,14 +1401,14 @@
         historySection(t) +
         '<div class="cmt-add">' +
           '<textarea class="cmtBox" rows="2" placeholder="Add a comment…"></textarea>' +
-          '<div class="row-end"><button class="cmtSend tbtn primary">Comment</button></div>' +
+          '<div class="row-end"><button class="cmtSend tbtn primary" title="Add comment">' + ic('comment') + 'Comment</button></div>' +
         '</div>' +
       '</div>' +
       '<div class="actions">' +
-        '<button class="abtn btnEdit">Edit…</button>' +
-        '<button class="abtn btnCheckout">Checkout</button>' +
+        '<button class="abtn btnEdit" title="Edit ticket">' + ic('edit') + 'Edit…</button>' +
+        '<button class="abtn btnCheckout" title="Checkout this ticket\'s branch">' + ic('checkout') + 'Checkout</button>' +
         // Close is a resolve action, only meaningful while the ticket is open.
-        (statusOf(t) === 'open' ? '<button class="abtn primary btnClose">Close</button>' : '') +
+        (statusOf(t) === 'open' ? '<button class="abtn primary btnClose" title="Close ticket">' + ic('close') + 'Close</button>' : '') +
       '</div>';
     d.querySelector('.btnEdit').onclick = function () { hideDetailOverlay(); openEdit(t); };
     d.querySelector('.btnCheckout').onclick = function () { post({ command: 'checkout', id: t.id }); };
@@ -1721,7 +1723,7 @@
       (users[nick] || []).forEach(function (email) {
         rows.push('<div class="user-row"><span class="u-nick">' + esc(nick) + '</span>' +
           '<span class="u-email">' + esc(email) + '</span>' +
-          '<button type="button" class="u-del" data-nick="' + esc(nick) + '" data-email="' + esc(email) + '" title="Remove">✕</button></div>');
+          '<button type="button" class="u-del" data-nick="' + esc(nick) + '" data-email="' + esc(email) + '" title="Remove">' + ic('remove') + '</button></div>');
       });
     });
     body.innerHTML = rows.length ? rows.join('') : '<span class="empty">No users mapped</span>';

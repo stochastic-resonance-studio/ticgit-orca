@@ -428,7 +428,7 @@ body { margin:0; background:var(--ground); color:var(--fg); font-family:var(--ui
 .relbadge.par:hover { opacity: 1; text-decoration: underline; }
 .relbadge.blk { color: #fff; background: var(--s-block); }
 .relbadge.dep { opacity: .6; }
-.relbadge .ricon { width: 12px; height: 12px; display: block; flex: none; }
+.relbadge .ic { width: 12px; height: 12px; display: block; vertical-align: baseline; }
 .row.blocked, .bcard.blocked { opacity: .55; }
 
 /* --- sub-issue drill-down breadcrumb --- */
@@ -520,3 +520,16 @@ body { margin:0; background:var(--ground); color:var(--fg); font-family:var(--ui
 .rv-row { padding: 2px 0; border-bottom: 1px solid var(--border); }
 .rv-row .rv-br { font-weight: 600; }
 .rv-row .rv-st { color: var(--muted); }
+
+/* --- icons (ticket `909ec8`) --- */
+.icon-defs { position: absolute; width: 0; height: 0; overflow: hidden; }
+.ic { width: 1em; height: 1em; flex: none; display: inline-block; vertical-align: -0.125em; }
+button .ic { pointer-events: none; }
+/* .tbtn already sets its own inline-flex and 5px gap, so it is left out of this rule. */
+.dmenu-item, .abtn { display: inline-flex; align-items: center; gap: .4em; }
+.seg button { display: inline-flex; align-items: center; gap: .35em; }
+/* Chips carry an icon beside their value; the 18px assignee circle has no room for both, so it
+   shows the icon only while unassigned. */
+.pri, .pts, .bcard-pri, .bcard-assign, .bcard-pts { display: inline-flex; align-items: center; gap: 2px; }
+.who .ic { display: none; }
+.who.none .ic { display: block; color: var(--faint); }
