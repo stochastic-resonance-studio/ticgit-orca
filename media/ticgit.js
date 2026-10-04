@@ -1164,12 +1164,17 @@
         '<span class="st" aria-hidden="true">' + dot(t) + '</span>' +
         '<span class="main"><div class="title">' + esc(t.title) + relBadges(t, byId) + '</div>' +
           '<div class="sub"><span class="id copyid" title="Double-click to copy id" data-copy="' + esc(t.id) + '">#' + esc(idShort) + '</span>' + chip(t.state) +
-            (t.milestone ? '<span>· ' + esc(t.milestone) + '</span>' : '') + '</div></span>' +
-        // The right column: priority / assignee / points / status are quick-action buttons
-        // (ticket `01eea3`), each with its own aria-label on top of the row's summary one; the
-        // ✓ close and ⋮ kebab are likewise real controls.
-        '<span class="right">' + rowChipsHtml(t) +
-          (statusOf(t) === 'open' ? '<button type="button" class="kebab rowclose" data-act="close" aria-label="Close ticket" title="Close ticket">' + ic('close') + '</button>' : '') +
+            (t.milestone ? '<span>· ' + esc(t.milestone) + '</span>' : '') +
+            // Priority / assignee / points / status quick-actions (ticket `01eea3`) ride the
+            // sub-line so the title keeps the full first line; each has its own aria-label on
+            // top of the row's summary one.
+            '<span class="lactions">' + rowChipsHtml(t) + '</span></div></span>' +
+        // The right column keeps only the ✓ close and ⋮ kebab, both real controls. Close is always
+        // present so the kebab never shifts; it is disabled once the ticket is closed.
+        '<span class="right">' +
+          (statusOf(t) === 'open'
+            ? '<button type="button" class="kebab rowclose" data-act="close" aria-label="Close ticket" title="Close ticket">' + ic('close') + '</button>'
+            : '<button type="button" class="kebab rowclose" data-act="close" disabled aria-label="Already closed" title="Already closed">' + ic('close') + '</button>') +
           '<button type="button" class="kebab" data-act="kebab" aria-label="Relationship actions" title="Relationship actions">' + ic('kebab') + '</button></span>';
       // renderList() rebuilds every row, so after selecting we re-focus the
       // freshly-created node for this ticket — otherwise a keyboard Enter drops

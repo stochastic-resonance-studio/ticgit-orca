@@ -6,15 +6,16 @@ The frontend was originally forked from the JetBrains plugin's `ticgit.html/.css
 
 ## Last-Synced Commit
 
-- **Synced commit**: `9690a61` (`9690a61c944dd1bd788b935ff8b066fc49cf6e42`)
-- **Ported delta**: `53380e5..9690a61` (tickets `4f1eae`, `c5af65`, `01eea3`, `909ec8`, `039486`, under spec `ac9315`)
-- **Previous delta**: `54e240e..53380e5` (tickets `692da4`, `b31e9a`, `6c4b6d`, `d449a1`, `89bcec`, `e1d31f`, `b77885`, `b4c4f4`, `7d6ec6`, `30ae11`, under spec `8bb06c`)
+- **Synced commit**: `535d914` (`535d9148b5fad7d83366dece282d030554fefb94`)
+- **Ported delta**: `9690a61..535d914` (0.5.3 list row layout: quick-actions on the sub-line, close button disabled not hidden)
+- **Previous delta**: `53380e5..9690a61` (tickets `4f1eae`, `c5af65`, `01eea3`, `909ec8`, `039486`, under spec `ac9315`)
+- **Earlier delta**: `54e240e..53380e5` (tickets `692da4`, `b31e9a`, `6c4b6d`, `d449a1`, `89bcec`, `e1d31f`, `b77885`, `b4c4f4`, `7d6ec6`, `30ae11`, under spec `8bb06c`)
 - **Earlier delta**: `ceb44e4..54e240e` (tickets `4d408a`, `53123a`, `72f66e`, recorded in `503747` under epic `5c6f44`)
 
 To inspect changes introduced in JetBrains since this commit:
 
 ```sh
-git -C ../ticgit-jetbrains log 9690a61..HEAD -- src/main/resources/toolwindow src/main/kotlin
+git -C ../ticgit-jetbrains log 535d914..HEAD -- src/main/resources/toolwindow src/main/kotlin
 ```
 
 Generic form for any `<sha>`:
