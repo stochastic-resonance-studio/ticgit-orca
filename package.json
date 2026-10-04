@@ -2,9 +2,21 @@
   "name": "ticgit-ui",
   "displayName": "TicGit UI",
   "description": "Ticket list, board and detail views for TicGit, the git-native ticket system.",
-  "version": "0.0.1",
+  "version": "0.1.0",
   "publisher": "scual",
-  "private": true,
+  "license": "SEE LICENSE IN LICENSE.txt",
+  "icon": "media/icon.png",
+  "keywords": [
+    "ticgit",
+    "tickets",
+    "issues",
+    "kanban",
+    "git"
+  ],
+  "homepage": "https://gitlab.com/Scual/ticgit-vscode",
+  "bugs": {
+    "url": "https://gitlab.com/Scual/ticgit-vscode/issues"
+  },
   "repository": {
     "type": "git",
     "url": "https://gitlab.com/Scual/ticgit-vscode.git"
@@ -173,7 +185,7 @@
     "build": "node esbuild.mjs",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "package": "vsce package --no-dependencies --skip-license --allow-missing-repository -o ticgit-ui.vsix"
+    "package": "vsce package --no-dependencies --allow-missing-repository -o ticgit-ui.vsix"
   },
   "devDependencies": {
     "@types/node": "^26.6.3",

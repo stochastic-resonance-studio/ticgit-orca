@@ -20,13 +20,11 @@ TicGit UI ships to two registries from the same `.vsix`:
 2. Create an access token under your profile settings.
 3. Claim the namespace once: `npx ovsx create-namespace scual -p <token>`.
 
-## Before the first release
+## Before each release
 
-- Remove `"private": true` from `package.json`; `vsce` refuses to publish private packages.
-- Set a real `version`. Versions are immutable on both registries, so every fix needs a new one.
-- Add a `LICENSE` file and a `license` field, then drop `--skip-license` from the `package` script.
-- Set `repository`, `icon` (128×128 PNG), `categories` and `keywords`. Drop `--allow-missing-repository` once `repository` is set so README images resolve.
-- Document the `ti` CLI requirement in the README; the extension does nothing without it.
+- Bump `version` in `package.json` and add an entry to `CHANGELOG.md`. Versions are immutable on both registries, so every fix needs a new one.
+- The license is the proprietary EULA in `LICENSE.txt`, shared with the JetBrains plugin. Keep both copies in step.
+- Optional: drop `--allow-missing-repository` from the `package` script once README images need resolving against the repository.
 
 ## Release
 
