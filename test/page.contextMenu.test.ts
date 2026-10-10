@@ -11,7 +11,6 @@ interface Action {
   group: string;
   label: string;
   icon: string;
-  danger?: boolean;
   run: () => void;
 }
 interface Api {
@@ -19,29 +18,23 @@ interface Api {
   renderActionMenu: (actions: Action[]) => { className: string; innerHTML: string; clicks: (() => void)[] };
   kebabMenu: (anchor: unknown, t: object) => void;
   contextMenu: (e: FakeEvent, t: object) => void;
-  onRowContextMenu: (e: FakeEvent, t: object) => void;
 }
 interface FakeEvent {
   clientX: number;
   clientY: number;
-  target: { closest: (sel: string) => unknown };
+  currentTarget: { focus: () => void; getBoundingClientRect: () => { left: number; bottom: number } };
   prevented: number;
-  stopped: number;
   preventDefault(): void;
-  stopPropagation(): void;
 }
 
-const fakeEvent = (insidePopover = false): FakeEvent => ({
-  clientX: 40,
-  clientY: 60,
-  target: { closest: (sel: string) => (insidePopover && sel === ".popover" ? {} : null) },
+const focused: string[] = [];
+const fakeEvent = (clientX = 40, clientY = 60): FakeEvent => ({
+  clientX,
+  clientY,
+  currentTarget: { focus: () => focused.push("row"), getBoundingClientRect: () => ({ left: 100, bottom: 130 }) },
   prevented: 0,
-  stopped: 0,
   preventDefault() {
     this.prevented++;
-  },
-  stopPropagation() {
-    this.stopped++;
   },
 });
 
@@ -75,7 +68,7 @@ function load(tickets: object[] = []) {
     "esc", "ic", "post", "togglePop", "closePop", "placePop", "document", "state",
     "descendantIds", "ancestorIds", "ticketPicker", "openFromMenu",
     "openMovePopover", "openAssignPopover", "openPriorityPopover", "openPointsPopover",
-    `${block}\nreturn { ticketActions, renderActionMenu, kebabMenu, contextMenu, onRowContextMenu };`,
+    `${block}\nreturn { ticketActions, renderActionMenu, kebabMenu, contextMenu };`,
   )(
     (s: string) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!),
     (n: string) => `<svg class="ic"><use href="#ic-${n}"></use></svg>`,
@@ -128,8 +121,8 @@ describe("ticket actions list (ticket 47315b: stories 7-21)", () => {
   it("marks only Delete as destructive, and last", () => {
     const { api } = load();
     const actions = api.ticketActions({ id: "t1", parent: "p1" }, {});
-    expect(actions.filter((a) => a.danger).map((a) => a.label)).toEqual(["Delete ticket…"]);
-    expect(actions[actions.length - 1]!.danger).toBe(true);
+    expect(actions.filter((a) => a.group === "danger").map((a) => a.label)).toEqual(["Delete ticket…"]);
+    expect(actions[actions.length - 1]!.group).toBe("danger");
   });
 
   it("acts on the ticket it was built for", () => {
@@ -188,15 +181,32 @@ describe("ticket actions list (ticket 47315b: stories 7-21)", () => {
 });
 
 describe("right-click handler (ticket 47315b: stories 7-21, 40)", () => {
-  it("opens the menu for the right-clicked ticket, at the cursor", () => {
+  const anchorRect = (placed: { anchor: unknown }[]) =>
+    (placed[0]!.anchor as { getBoundingClientRect: () => { left: number; top: number; bottom: number } }).getBoundingClientRect();
+
+  it("suppresses the native menu and opens at the cursor, 4px under the placement offset", () => {
     const { api, placed, calls } = load();
     const e = fakeEvent();
     api.contextMenu(e, { id: "t1" });
     expect(e.prevented).toBe(1);
-    expect(e.stopped).toBe(1);
     expect(calls).toEqual(["closePop"]);
-    const rect = (placed[0]!.anchor as { getBoundingClientRect: () => { left: number; top: number } }).getBoundingClientRect();
-    expect([rect.left, rect.top]).toEqual([40, 60]);
+    const rect = anchorRect(placed);
+    expect([rect.left, rect.top, rect.bottom + 4]).toEqual([40, 60, 60]);
+  });
+
+  it("falls back to the row corner when the Menu key reports no pointer", () => {
+    const { api, placed } = load();
+    api.contextMenu(fakeEvent(0, 0), { id: "t1" });
+    const rect = anchorRect(placed);
+    expect([rect.left, rect.top]).toEqual([108, 130]);
+  });
+
+  it("hands focus back to the right-clicked row", () => {
+    const { api, placed } = load();
+    focused.length = 0;
+    api.contextMenu(fakeEvent(), { id: "t1" });
+    (placed[0]!.anchor as { focus: () => void }).focus();
+    expect(focused).toEqual(["row"]);
   });
 
   it("targets the right-clicked id and leaves the Selection alone", () => {
@@ -210,21 +220,5 @@ describe("right-click handler (ticket 47315b: stories 7-21, 40)", () => {
     (placed[0]!.pop as { clicks: (() => void)[] }).clicks[2]!();
     expect(calls).toEqual(["closePop", "closePop", "assign:other"]);
     expect(state.selectedId).toBe("sel");
-  });
-
-  it("suppresses the native menu on a row or card", () => {
-    const { api, placed } = load();
-    const e = fakeEvent();
-    api.onRowContextMenu(e, { id: "t1" });
-    expect(e.prevented).toBe(1);
-    expect(placed).toHaveLength(1);
-  });
-
-  it("never hijacks a click inside an open popover", () => {
-    const { api, placed } = load();
-    const e = fakeEvent(true);
-    api.onRowContextMenu(e, { id: "t1" });
-    expect(e.prevented).toBe(0);
-    expect(placed).toHaveLength(0);
   });
 });

@@ -216,6 +216,11 @@
   if (state.boardMode === undefined) state.boardMode = cfg.defaultGroupByEpic ? 'epic' : 'columns';
 
   // Index tickets by id for O(1) relation lookups.
+  function ticketById(id) {
+    var list = state.tickets || [];
+    for (var i = 0; i < list.length; i++) if (list[i].id === id) return list[i];
+    return null;
+  }
   function indexById(list) { var m = {}; (list || []).forEach(function (t) { m[t.id] = t; }); return m; }
 
   // A ticket is 'blocked' when a KNOWN blocker (present in byId) is not yet
@@ -770,13 +775,15 @@
     return { getAttribute: function (k) { return k === 'data-id' ? id : null; } };
   }
   // A fake anchor at a cursor point: placePop only reads getBoundingClientRect() and may call
-  // focus()/setAttribute(), so the follow-on popovers position at the mouse.
-  function pointAnchor(x, y) {
+  // focus()/setAttribute(), so the follow-on popovers position at the mouse. placePop drops a
+  // popover 4px below its anchor, so the rect sits 4px above the point to land on it. Closing
+  // the menu hands focus back to [returnTo], the row or card that was right-clicked.
+  function pointAnchor(x, y, returnTo) {
     return {
       getBoundingClientRect: function () {
-        return { left: x, top: y, right: x, bottom: y, width: 0, height: 0, x: x, y: y };
+        return { left: x, top: y, right: x, bottom: y - 4, width: 0, height: 0, x: x, y: y };
       },
-      focus: function () {},
+      focus: function () { if (returnTo && returnTo.focus) returnTo.focus(); },
       setAttribute: function () {},
       removeAttribute: function () {}
     };
@@ -790,7 +797,7 @@
     actions.forEach(function (a, i) {
       if (prevGroup !== null && a.group !== prevGroup) html += '<div class="pop-sep" role="separator"></div>';
       prevGroup = a.group;
-      html += '<button type="button" class="pop-item' + (a.danger ? ' danger' : '') + '" data-i="' + i + '">' +
+      html += '<button type="button" class="pop-item' + (a.group === 'danger' ? ' danger' : '') + '" data-i="' + i + '">' +
         ic(a.icon) + esc(a.label) + '</button>';
     });
     pop.innerHTML = html;
@@ -803,8 +810,8 @@
     });
     return pop;
   }
-  // Each action: { label, icon, run, danger?, group }, group in 'open' | 'field' | 'rel' | 'danger'
-  // (separators fall between groups). `anchor` is what the follow-on pickers and popovers
+  // Each action: { label, icon, run, group }, group in 'open' | 'field' | 'rel' | 'danger'
+  // (separators fall between groups; 'danger' is styled destructive). `anchor` is what the follow-on pickers and popovers
   // position against. id/value direction matters here: getting it backwards mutates the wrong
   // ticket.
   //   - Add sub-issue: the PICKED ticket becomes t's child, so the picked id is the `id` in
@@ -816,12 +823,13 @@
   function ticketActions(t, anchor) {
     var descIds = descendantIds(t);
     var ancIds = ancestorIds(t);
+    var card = cardFor(t.id);
     var actions = [
       { group: 'open', label: 'Open', icon: 'show', run: function () { openFromMenu(t.id); } },
-      { group: 'field', label: 'Change status…', icon: 'move', run: function () { openMovePopover(cardFor(t.id), anchor); } },
-      { group: 'field', label: 'Assign…', icon: 'assignee', run: function () { openAssignPopover(cardFor(t.id), anchor); } },
-      { group: 'field', label: 'Set priority…', icon: 'priority', run: function () { openPriorityPopover(cardFor(t.id), anchor); } },
-      { group: 'field', label: 'Set points…', icon: 'points', run: function () { openPointsPopover(cardFor(t.id), anchor); } },
+      { group: 'field', label: 'Change status…', icon: 'move', run: function () { openMovePopover(card, anchor); } },
+      { group: 'field', label: 'Assign…', icon: 'assignee', run: function () { openAssignPopover(card, anchor); } },
+      { group: 'field', label: 'Set priority…', icon: 'priority', run: function () { openPriorityPopover(card, anchor); } },
+      { group: 'field', label: 'Set points…', icon: 'points', run: function () { openPointsPopover(card, anchor); } },
       { group: 'rel', label: 'Add sub-issue…', icon: 'subtree', run: function () {
         // Picked becomes t's child: exclude t's ancestors (picking one would cycle) plus
         // descendants (already nested, a no-op reparent).
@@ -848,7 +856,7 @@
       } });
     }
     // Destructive and last; the host confirms before deleting (ticket `4f1eae`).
-    actions.push({ group: 'danger', label: 'Delete ticket…', icon: 'trash', danger: true, run: function () {
+    actions.push({ group: 'danger', label: 'Delete ticket…', icon: 'trash', run: function () {
       post({ command: 'deleteTicket', id: t.id });
     } });
     return actions;
@@ -859,29 +867,33 @@
     closePop();
     placePop(renderActionMenu(ticketActions(t, anchor)), anchor);
   }
-  // Right-click: the same list at the cursor. Acts on the right-clicked Ticket, never on the
-  // Selection, and leaves the Selection alone (only Open changes it).
+  // Right-click (also the Menu key / Shift+F10, which reports no pointer position and so falls
+  // back to the row's own corner): the same list at the cursor. Acts on the right-clicked
+  // Ticket, never on the Selection, and leaves the Selection alone (only Open changes it).
+  // Rows and cards are the only places that suppress the native menu.
   function contextMenu(e, t) {
     e.preventDefault();
-    e.stopPropagation();
     closePop();
-    var anchor = pointAnchor(e.clientX, e.clientY);
+    var x = e.clientX, y = e.clientY, row = e.currentTarget;
+    if (!x && !y && row && row.getBoundingClientRect) {
+      var r = row.getBoundingClientRect(); x = r.left + 8; y = r.bottom;
+    }
+    var anchor = pointAnchor(x, y, row);
     placePop(renderActionMenu(ticketActions(t, anchor)), anchor);
   }
-  // Row/card contextmenu listener. Only rows and cards suppress the native menu; an open
-  // popover's own targets keep it.
-  function onRowContextMenu(e, t) {
-    if (e.target.closest('.popover')) return;
-    contextMenu(e, t);
-  }
   // --- ticket-actions:end ---
+  // Make [id] the Selection and show its detail, then put focus back on its freshly-created row
+  // (renderList rebuilds the nodes) so a keyboard Enter does not drop focus to <body>.
+  function selectTicket(id) {
+    state.selectedId = id; post({ command: 'show', id: id }); renderList();
+    var again = el('list').querySelector('li.row[data-id="' + id + '"]');
+    if (again) again.focus();
+  }
   // Open a Ticket from a menu action: the in-board drawer on the board, the Selection in the
   // list (same as clicking the row).
   function openFromMenu(id) {
     if (document.querySelector('.bcard[data-id="' + id + '"]')) { openCardDetail(id); return; }
-    state.selectedId = id; post({ command: 'show', id: id }); renderList();
-    var again = document.querySelector('li.row[data-id="' + id + '"]');
-    if (again) again.focus();
+    selectTicket(id);
   }
 
   // Pointer-based drag (NOT HTML5 draggable — that enters a native drag loop
@@ -1038,15 +1050,13 @@
         keb.addEventListener('mousedown', function (e) { e.stopPropagation(); });
         keb.addEventListener('click', function (e) {
           e.stopPropagation();
-          var id = card.getAttribute('data-id');
-          var t = null; (state.tickets || []).forEach(function (x) { if (x.id === id) t = x; });
+          var t = ticketById(card.getAttribute('data-id'));
           if (t) kebabMenu(keb, t);
         });
       }
       card.addEventListener('contextmenu', function (e) {
-        var id = card.getAttribute('data-id');
-        var t = null; (state.tickets || []).forEach(function (x) { if (x.id === id) t = x; });
-        if (t) onRowContextMenu(e, t);
+        var t = ticketById(card.getAttribute('data-id'));
+        if (t) contextMenu(e, t);
       });
       // ⊟ sub-issue badge → drill the board down to this parent's subtree.
       var sub = card.querySelector('[data-act="subtree"]');
@@ -1288,11 +1298,7 @@
       // renderList() rebuilds every row, so after selecting we re-focus the
       // freshly-created node for this ticket — otherwise a keyboard Enter drops
       // focus to <body> and the user loses their place.
-      function openRow() {
-        state.selectedId = t.id; post({ command: 'show', id: t.id }); renderList();
-        var again = ul.querySelector('li.row[data-id="' + t.id + '"]');
-        if (again) again.focus();
-      }
+      function openRow() { selectTicket(t.id); }
       // A parent badge (⊟/↳, from relBadges) navigates to that related
       // ticket instead of opening/selecting the current row.
       function goToRelated(id) {
@@ -1331,7 +1337,7 @@
       if (kebabBtn) kebabBtn.onclick = function (e) {
         e.stopPropagation(); kebabMenu(kebabBtn, t);
       };
-      li.addEventListener('contextmenu', function (e) { onRowContextMenu(e, t); });
+      li.addEventListener('contextmenu', function (e) { contextMenu(e, t); });
       var closeEl = li.querySelector('[data-act="close"]');
       if (closeEl) closeEl.onclick = function (e) {
         e.stopPropagation(); post({ command: 'close', id: t.id });
