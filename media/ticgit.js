@@ -1534,10 +1534,54 @@
         '<button type="button" class="tbtn metaAdd" title="Add field">' + ic('add') + 'Add</button>' +
       '</div></div>';
   }
+  // --- detail-stable:begin ---
+  // Background refreshes leave the shown detail alone (ticket `d24805`, stories 34-38 of spec `82b07e`).
+  // A state push never changes the Ticket the detail shows, so renderDetail skips the rebuild when the pane already shows
+  // this signature. It covers the Ticket, its loaded history and the title + state of every Ticket it links to
+  // by id (parent, children, dependsOn, blocks; status too, as the chip dot shows done), so a linked Ticket changing in the background still refreshes
+  // the relation chips. The recursive subissues tree is embedded in the Ticket itself.
+  function relDigest(t, byId) {
+    var ids = [];
+    if (t.parent) ids.push(t.parent);
+    [t.children, t.dependsOn, t.blocks].forEach(function (arr) {
+      if (arr) arr.forEach(function (id) { ids.push(id); });
+    });
+    return ids.map(function (id) {
+      var x = byId[id];
+      return id + ':' + (x ? (x.title || '') + '/' + (x.state || '') + '/' + (x.status || '') : '');
+    }).join(',');
+  }
+  // Inputs are matched across a rebuild by their class list, unique within a detail pane.
+  function fieldKey(f) { return f.className.trim().split(/\s+/).join('.'); }
+  function detailSig(t, history, byId) {
+    return JSON.stringify([t, history || null]) + '|' + relDigest(t, byId);
+  }
+  // --- detail-stable:end ---
   function renderDetail(target) {
     var d = target || el('detail'); if (!d) return;
     var t = state.detailTicket;
-    if (!t) { d.innerHTML = '<div class="placeholder">Select a ticket</div>'; return; }
+    if (!t) {
+      d.innerHTML = '<div class="placeholder">Select a ticket</div>';
+      d.removeAttribute('data-detail-id'); d.removeAttribute('data-detail-sig');
+      return;
+    }
+    // The signature is kept on the pane itself, so the list (#detail) and board (#detailCard) never read each other's.
+    var sig = detailSig(t, state.detailHistory, indexById(state.tickets));
+    if (d.getAttribute('data-detail-id') === t.id && d.getAttribute('data-detail-sig') === sig) return;
+    // Same Ticket, changed content (a new comment, loaded history): keep the scroll position and the unsent
+    // text of every input/textarea (keyed by class) plus the focused field and caret. A different Ticket starts fresh.
+    var sameTicket = d.getAttribute('data-detail-id') === t.id;
+    var keepScroll = sameTicket ? d.scrollTop : 0;
+    var edits = null, editDefaults = null, focusKey = null, selStart = 0, selEnd = 0;
+    if (sameTicket) {
+      edits = {}; editDefaults = {};
+      Array.prototype.forEach.call(d.querySelectorAll('input, textarea'), function (f) {
+        if (!f.className) return;
+        var key = fieldKey(f);
+        edits[key] = f.value; editDefaults[key] = f.defaultValue;
+        if (f === document.activeElement) { focusKey = key; selStart = f.selectionStart; selEnd = f.selectionEnd; }
+      });
+    }
     var idShort = String(t.id || '').slice(0, 8);
     var tags = (t.tags || []).map(function (x) { return '<span class="tag">' + esc(x) + '</span>'; }).join('');
     var cmts = (t.comments || []).map(function (c) {
@@ -1586,8 +1630,9 @@
     if (closeBtn) closeBtn.onclick = function () { post({ command: 'close', id: t.id }); };
     var send = d.querySelector('.cmtSend');
     if (send) send.onclick = function () {
-      var v = d.querySelector('.cmtBox').value.trim();
-      if (v) post({ command: 'comment', id: t.id, value: v });
+      var box = d.querySelector('.cmtBox');
+      var v = box.value.trim();
+      if (v) { post({ command: 'comment', id: t.id, value: v }); box.value = ''; }
     };
     var histBtn = d.querySelector('.histShow');
     if (histBtn) histBtn.onclick = function () { post({ command: 'history', id: t.id }); };
@@ -1597,8 +1642,9 @@
     };
     var metaAdd = d.querySelector('.metaAdd');
     if (metaAdd) metaAdd.onclick = function () {
-      var k = d.querySelector('.metaKey').value.trim();
-      if (k) post({ command: 'setMeta', id: t.id, field: k, value: d.querySelector('.metaVal').value });
+      var keyEl = d.querySelector('.metaKey'), valEl = d.querySelector('.metaVal');
+      var k = keyEl.value.trim();
+      if (k) { post({ command: 'setMeta', id: t.id, field: k, value: valEl.value }); keyEl.value = ''; valEl.value = ''; }
     };
     Array.prototype.forEach.call(d.querySelectorAll('.meta-del'), function (b) {
       b.onclick = function () { post({ command: 'setMeta', id: t.id, field: b.getAttribute('data-metak'), value: '' }); };
@@ -1638,10 +1684,30 @@
         post({ command: 'addDep', id: t.id, value: pickedId });
       });
     };
+    // Put back the unsent text snapshotted above. Sent comments and added fields were cleared by their
+    // handlers, so a committed draft is not resurrected.
+    if (edits) {
+      Array.prototype.forEach.call(d.querySelectorAll('input, textarea'), function (f) {
+        if (!f.className) return;
+        var key = fieldKey(f);
+        // Only text the user changed: an untouched field takes its fresh value from the new content.
+        if (edits.hasOwnProperty(key) && edits[key] !== editDefaults[key]) f.value = edits[key];
+      });
+      if (focusKey) {
+        var refocus = d.querySelector('.' + focusKey);
+        if (refocus) { refocus.focus(); try { refocus.setSelectionRange(selStart, selEnd); } catch (e) {} }
+      }
+    }
+    d.scrollTop = keepScroll;
+    d.setAttribute('data-detail-id', t.id);
+    d.setAttribute('data-detail-sig', sig);
   }
   function hideDetailOverlay() {
     boardDetailOpen = false;
     post({ command: 'closeDetail' }); // the host stops refreshing the drawer
+    // Forget the card's content so reopening starts clean: no stale unsent text, and a changed ticket rebuilds.
+    var card = el('detailCard');
+    if (card) { card.removeAttribute('data-detail-id'); card.removeAttribute('data-detail-sig'); }
     var o = el('detailOverlay'); if (o) o.classList.add('hidden');
     if (detailTrap && o) { o.removeEventListener('keydown', detailTrap); detailTrap = null; }
     if (restoreFocusTo && restoreFocusTo.focus) restoreFocusTo.focus();
@@ -2104,7 +2170,10 @@
             var dov = el('detailOverlay');
             dov.classList.remove('hidden');
             if (!detailTrap) detailTrap = trapFocus(dov);
-            var first = focusables(el('detailCard'))[0]; if (first) first.focus();
+            // Only grab focus on first open, so a refresh-driven detail push never interrupts typing.
+            if (!dov.contains(document.activeElement)) {
+              var first = focusables(el('detailCard'))[0]; if (first) first.focus();
+            }
           }
         } else if (boardDetailOpen) hideDetailOverlay(); // its Ticket is gone (deleted, ticket `4f1eae`)
       } else { render(); }
