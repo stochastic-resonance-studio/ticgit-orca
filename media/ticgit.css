@@ -82,6 +82,7 @@ body { margin:0; background:var(--ground); color:var(--fg); font-family:var(--ui
 .row.done .title { color:var(--muted); }
 .row .sub { display:flex; align-items:center; gap:7px; font-size:11px; color:var(--faint); margin-top:1px; }
 .id { font-family:var(--mono); font-size:10.5px; }
+.date { white-space:nowrap; cursor:default; }
 .chip { font-size:10px; font-weight:600; padding:1px 6px; border-radius:4px; background:var(--chip-bg);
   letter-spacing:.02em; white-space:nowrap; }
 .row .right { display:flex; align-items:center; gap:9px; }

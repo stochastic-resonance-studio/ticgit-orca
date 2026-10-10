@@ -86,6 +86,40 @@
     return out.join('');
   }
   // --- markdown:end ---
+  // --- dates:begin ---
+  // Relative age of an ISO-8601 timestamp (ti emits UTC). null for empty or unparseable input so
+  // callers render nothing; `rel` is a compact age ("3d ago"), `full` the local date-time for the
+  // native tooltip (ticket `6a8802`).
+  function relTime(iso) {
+    if (!iso) return null;
+    var d = new Date(iso);
+    var ms = d.getTime();
+    if (isNaN(ms)) return null;
+    var sec = Math.floor((Date.now() - ms) / 1000);
+    var rel;
+    if (sec < 60) rel = 'just now';
+    else {
+      var min = Math.floor(sec / 60), hr = Math.floor(min / 60),
+          day = Math.floor(hr / 24), wk = Math.floor(day / 7),
+          mo = Math.floor(day / 30), yr = Math.floor(day / 365);
+      if (yr >= 1) rel = yr + 'y ago';
+      else if (mo >= 1) rel = mo + 'mo ago';
+      else if (wk >= 1) rel = wk + 'w ago';
+      else if (day >= 1) rel = day + 'd ago';
+      else if (hr >= 1) rel = hr + 'h ago';
+      else rel = min + 'm ago';
+    }
+    function p(n) { return (n < 10 ? '0' : '') + n; }
+    var full = d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) +
+      ' ' + p(d.getHours()) + ':' + p(d.getMinutes());
+    return { rel: rel, full: full };
+  }
+  // Compact created-date label for list rows and board cards; '' when absent.
+  function dateSpan(iso) {
+    var r = relTime(iso);
+    return r ? '<span class="date" title="Created ' + esc(r.full) + '">' + esc(r.rel) + '</span>' : '';
+  }
+  // --- dates:end ---
 
   // --- focus management (a11y) ---
   var FOCUSABLE = 'a[href],button:not([disabled]),input:not([disabled]),' +
@@ -340,6 +374,7 @@
       '<div class="bcard-title">' + esc(t.title) + relBadges(t, byId) + '</div>' +
       '<div class="bcard-foot">' +
         '<span class="bcard-id copyid" title="Double-click to copy id" data-copy="' + esc(t.id) + '" aria-hidden="true">#' + esc(idShort) + '</span>' +
+        dateSpan(t.createdAt) +
         priChipHtml('bcard-pri', t) +
         '<button type="button" class="bcard-move" data-act="move" aria-label="Move to column" title="Change status">' + ic('move') + '</button>' +
         '<button type="button" class="bcard-assign" data-act="assign" aria-label="Set assignee" title="Set assignee">' +
@@ -1165,6 +1200,7 @@
         '<span class="main"><div class="title">' + esc(t.title) + relBadges(t, byId) + '</div>' +
           '<div class="sub"><span class="id copyid" title="Double-click to copy id" data-copy="' + esc(t.id) + '">#' + esc(idShort) + '</span>' + chip(t.state) +
             (t.milestone ? '<span>· ' + esc(t.milestone) + '</span>' : '') +
+            dateSpan(t.createdAt) +
             // Priority / assignee / points / status quick-actions (ticket `01eea3`) ride the
             // sub-line so the title keeps the full first line; each has its own aria-label on
             // top of the row's summary one.
@@ -1396,6 +1432,12 @@
           '<span class="kv">points <b>' + esc(t.points || '–') + '</b></span>' +
           '<span class="kv">priority <b>' + esc(t.priority || '–') + '</b></span>' +
           '<span class="kv">milestone <b>' + esc(t.milestone || '—') + '</b></span>' +
+          (function () {
+            var r = relTime(t.createdAt);
+            if (!r) return '';
+            return '<span class="kv">created <b title="' + esc(r.full) + '">' + esc(r.rel) + '</b></span>' +
+              (t.createdBy ? '<span class="kv">created by <b>' + esc(t.createdBy) + '</b></span>' : '');
+          })() +
         '</div>' +
         (tags ? '<div class="tags">' + tags + '</div>' : '') +
       '</div>' +

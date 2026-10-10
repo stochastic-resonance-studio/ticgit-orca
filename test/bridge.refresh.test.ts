@@ -29,6 +29,7 @@ describe("refresh through the webview bridge", () => {
       milestone: "v1.0",
       tags: ["bug", "cli"],
       createdAt: "2026-09-20T10:00:00Z",
+      createdBy: "you@example.com",
     });
     expect(state.tickets[1]).toMatchObject({
       description: "",

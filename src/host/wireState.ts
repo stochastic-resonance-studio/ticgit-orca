@@ -16,6 +16,7 @@ function wireTicket(t: Ticket) {
     priority: t.priority === null ? "" : String(t.priority),
     milestone: t.milestone,
     createdAt: t.createdAt,
+    createdBy: t.createdBy, // ticket `6a8802`
     parent: t.parent,
     children: t.children,
     dependsOn: t.dependsOn,

@@ -39,6 +39,8 @@ describe("ticket detail drawer through the webview bridge", () => {
       milestone: "v1.0",
       tags: ["bug", "cli"],
       comments: [{ author: "me@example.com", text: "looking into it" }],
+      createdAt: "2026-09-20T10:00:00Z",
+      createdBy: "you@example.com",
     });
   });
 
