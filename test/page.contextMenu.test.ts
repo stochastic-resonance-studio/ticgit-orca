@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 
 // The page is one IIFE with no exports and the repo has no jsdom; the ticket-actions block sits
 // between two marker comments and is evaluated with stubbed collaborators (ticket `47315b`,
-// stories 7-21 and 40 of spec `82b07e`).
+// stories 7-21 of spec `82b07e`).
 const js = readFileSync(new URL("../media/ticgit.js", import.meta.url), "utf8");
 const block = js.split("// --- ticket-actions:begin ---")[1]?.split("// --- ticket-actions:end ---")[0] ?? "";
 
@@ -18,6 +18,10 @@ interface Api {
   renderActionMenu: (actions: Action[]) => { className: string; innerHTML: string; clicks: (() => void)[] };
   kebabMenu: (anchor: unknown, t: object) => void;
   contextMenu: (e: FakeEvent, t: object) => void;
+  bindContextMenu: (node: FakeNode, id: string) => void;
+}
+interface FakeNode {
+  addEventListener: (type: string, fn: (e: FakeEvent) => void) => void;
 }
 interface FakeEvent {
   clientX: number;
@@ -67,8 +71,8 @@ function load(tickets: object[] = []) {
   const api = new Function(
     "esc", "ic", "post", "togglePop", "closePop", "placePop", "document", "state",
     "descendantIds", "ancestorIds", "ticketPicker", "openFromMenu",
-    "openMovePopover", "openAssignPopover", "openPriorityPopover", "openPointsPopover",
-    `${block}\nreturn { ticketActions, renderActionMenu, kebabMenu, contextMenu };`,
+    "openMovePopover", "openAssignPopover", "openPriorityPopover", "openPointsPopover", "ticketById",
+    `${block}\nreturn { ticketActions, renderActionMenu, kebabMenu, contextMenu, bindContextMenu };`,
   )(
     (s: string) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!),
     (n: string) => `<svg class="ic"><use href="#ic-${n}"></use></svg>`,
@@ -89,6 +93,7 @@ function load(tickets: object[] = []) {
     (card: { getAttribute: (k: string) => string }) => calls.push(`assign:${card.getAttribute("data-id")}`),
     (card: { getAttribute: (k: string) => string }) => calls.push(`priority:${card.getAttribute("data-id")}`),
     (card: { getAttribute: (k: string) => string }) => calls.push(`points:${card.getAttribute("data-id")}`),
+    (id: string) => (tickets as { id: string }[]).find((t) => t.id === id) ?? null,
   ) as Api;
   return { api, posted, calls, placed, state };
 }
@@ -180,7 +185,7 @@ describe("ticket actions list (ticket 47315b: stories 7-21)", () => {
   });
 });
 
-describe("right-click handler (ticket 47315b: stories 7-21, 40)", () => {
+describe("right-click handler (ticket 47315b: stories 7-21)", () => {
   const anchorRect = (placed: { anchor: unknown }[]) =>
     (placed[0]!.anchor as { getBoundingClientRect: () => { left: number; top: number; bottom: number } }).getBoundingClientRect();
 
@@ -220,5 +225,51 @@ describe("right-click handler (ticket 47315b: stories 7-21, 40)", () => {
     (placed[0]!.pop as { clicks: (() => void)[] }).clicks[2]!();
     expect(calls).toEqual(["closePop", "closePop", "assign:other"]);
     expect(state.selectedId).toBe("sel");
+  });
+});
+
+describe("right-click wiring (ticket 47315b: stories 7-8)", () => {
+  // A node that records its listeners, so the wiring can be fired like the browser would.
+  const fakeNode = () => {
+    const handlers: Record<string, (e: FakeEvent) => void> = {};
+    return { handlers, addEventListener: (type: string, fn: (e: FakeEvent) => void) => (handlers[type] = fn) };
+  };
+
+  it("listens for contextmenu on the node and nothing else", () => {
+    const { api } = load([{ id: "t1" }]);
+    const node = fakeNode();
+    api.bindContextMenu(node, "t1");
+    expect(Object.keys(node.handlers)).toEqual(["contextmenu"]);
+  });
+
+  it("opens the menu for the bound Ticket and suppresses the native menu", () => {
+    const { api, placed } = load([{ id: "t1" }, { id: "t2" }]);
+    const node = fakeNode();
+    api.bindContextMenu(node, "t2");
+    const e = fakeEvent();
+    node.handlers.contextmenu!(e);
+    expect(e.prevented).toBe(1);
+    expect(placed).toHaveLength(1);
+    const html = (placed[0]!.pop as { innerHTML: string }).innerHTML;
+    expect(html).toContain("Delete ticket");
+  });
+
+  it("acts on the bound id even when another Ticket is the Selection", () => {
+    const { api, calls, placed } = load([{ id: "sel" }, { id: "t2" }]);
+    const node = fakeNode();
+    api.bindContextMenu(node, "t2");
+    node.handlers.contextmenu!(fakeEvent());
+    (placed[0]!.pop as { clicks: (() => void)[] }).clicks[2]!();
+    expect(calls).toContain("assign:t2");
+  });
+
+  it("leaves the native menu alone when the Ticket is gone from the list", () => {
+    const { api, placed } = load([]);
+    const node = fakeNode();
+    api.bindContextMenu(node, "gone");
+    const e = fakeEvent();
+    node.handlers.contextmenu!(e);
+    expect(e.prevented).toBe(0);
+    expect(placed).toEqual([]);
   });
 });

@@ -109,9 +109,9 @@
       else if (hr >= 1) rel = hr + 'h ago';
       else rel = min + 'm ago';
     }
-    function p(n) { return (n < 10 ? '0' : '') + n; }
-    var full = d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) +
-      ' ' + p(d.getHours()) + ':' + p(d.getMinutes());
+    function pad2(n) { return (n < 10 ? '0' : '') + n; }
+    var full = d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate()) +
+      ' ' + pad2(d.getHours()) + ':' + pad2(d.getMinutes());
     return { rel: rel, full: full };
   }
   // Compact created-date label for list rows and board cards; '' when absent.
@@ -811,9 +811,9 @@
     return pop;
   }
   // Each action: { label, icon, run, group }, group in 'open' | 'field' | 'rel' | 'danger'
-  // (separators fall between groups; 'danger' is styled destructive). `anchor` is what the follow-on pickers and popovers
-  // position against. id/value direction matters here: getting it backwards mutates the wrong
-  // ticket.
+  // (separators fall between groups; 'danger' is styled destructive). `anchor` is what the
+  // follow-on pickers and popovers position against. id/value direction matters here: getting it
+  // backwards mutates the wrong ticket.
   //   - Add sub-issue: the PICKED ticket becomes t's child, so the picked id is the `id` in
   //     setParent and t.id is the `value` (new parent).
   //   - Set parent: t itself is reparented, so t.id is the `id` and the picked ticket is the
@@ -881,6 +881,14 @@
     var anchor = pointAnchor(x, y, row);
     placePop(renderActionMenu(ticketActions(t, anchor)), anchor);
   }
+  // Wire a row or card to the right-click menu for the Ticket [id]; looked up at click time so a
+  // Ticket gone from the list opens nothing.
+  function bindContextMenu(node, id) {
+    node.addEventListener('contextmenu', function (e) {
+      var t = ticketById(id);
+      if (t) contextMenu(e, t);
+    });
+  }
   // --- ticket-actions:end ---
   // --- split:begin ---
   // List/detail split (ticket `3662f8`, stories 22-33 of spec `82b07e`): the list's share of #layout is wide with
@@ -908,9 +916,10 @@
   function applyListWidth() {
     if (view.mode === 'list') setListFrac(hasSelection() ? listNarrowW : listWideW);
   }
-  // Esc clears the Selection only where nothing else owns the key.
+  // Esc clears the Selection only in list view, with a Selection, while not typing. The caller has
+  // already stood down when an overlay, popover or menu owns the key.
   function escapeDeselects(ctx) {
-    return ctx.listView && ctx.hasSelection && !ctx.busy && !ctx.typing;
+    return ctx.listView && ctx.hasSelection && !ctx.typing;
   }
   // Drop the Selection (never the Current Ticket) and tell the host to stop following its detail.
   function clearSelection() {
@@ -1093,10 +1102,7 @@
           if (t) kebabMenu(keb, t);
         });
       }
-      card.addEventListener('contextmenu', function (e) {
-        var t = ticketById(card.getAttribute('data-id'));
-        if (t) contextMenu(e, t);
-      });
+      bindContextMenu(card, card.getAttribute('data-id'));
       // ⊟ sub-issue badge → drill the board down to this parent's subtree.
       var sub = card.querySelector('[data-act="subtree"]');
       if (sub) {
@@ -1377,7 +1383,7 @@
       if (kebabBtn) kebabBtn.onclick = function (e) {
         e.stopPropagation(); kebabMenu(kebabBtn, t);
       };
-      li.addEventListener('contextmenu', function (e) { contextMenu(e, t); });
+      bindContextMenu(li, t.id);
       var closeEl = li.querySelector('[data-act="close"]');
       if (closeEl) closeEl.onclick = function (e) {
         e.stopPropagation(); post({ command: 'close', id: t.id });
@@ -1551,8 +1557,29 @@
       return id + ':' + (x ? (x.title || '') + '/' + (x.state || '') + '/' + (x.status || '') : '');
     }).join(',');
   }
-  // Inputs are matched across a rebuild by their class list, unique within a detail pane.
-  function fieldKey(f) { return f.className.trim().split(/\s+/).join('.'); }
+  // The classed inputs and textareas of a detail pane, keyed so they can be matched across a rebuild:
+  // the class list, plus an occurrence index when the same class list repeats.
+  function detailFields(d) {
+    var fields = {}, seen = {};
+    Array.prototype.forEach.call(d.querySelectorAll('input, textarea'), function (f) {
+      if (!f.className) return;
+      var base = f.className.trim().split(/\s+/).join('.');
+      var n = seen[base] = (seen[base] || 0) + 1;
+      fields[n > 1 ? base + '#' + n : base] = f;
+    });
+    return fields;
+  }
+  // Which Ticket and content signature a pane shows; the pair always travels together.
+  function paneShows(d, id, sig) {
+    return d.getAttribute('data-detail-id') === id && d.getAttribute('data-detail-sig') === sig;
+  }
+  function paneShowsTicket(d, id) { return d.getAttribute('data-detail-id') === id; }
+  function forgetDetail(d) {
+    d.removeAttribute('data-detail-id'); d.removeAttribute('data-detail-sig');
+  }
+  function markDetail(d, id, sig) {
+    d.setAttribute('data-detail-id', id); d.setAttribute('data-detail-sig', sig);
+  }
   function detailSig(t, history, byId) {
     return JSON.stringify([t, history || null]) + '|' + relDigest(t, byId);
   }
@@ -1562,24 +1589,24 @@
     var t = state.detailTicket;
     if (!t) {
       d.innerHTML = '<div class="placeholder">Select a ticket</div>';
-      d.removeAttribute('data-detail-id'); d.removeAttribute('data-detail-sig');
+      forgetDetail(d);
       return;
     }
     // The signature is kept on the pane itself, so the list (#detail) and board (#detailCard) never read each other's.
     var sig = detailSig(t, state.detailHistory, indexById(state.tickets));
-    if (d.getAttribute('data-detail-id') === t.id && d.getAttribute('data-detail-sig') === sig) return;
+    if (paneShows(d, t.id, sig)) return;
     // Same Ticket, changed content (a new comment, loaded history): keep the scroll position and the unsent
     // text of every input/textarea (keyed by class) plus the focused field and caret. A different Ticket starts fresh.
-    var sameTicket = d.getAttribute('data-detail-id') === t.id;
+    var sameTicket = paneShowsTicket(d, t.id);
     var keepScroll = sameTicket ? d.scrollTop : 0;
-    var edits = null, editDefaults = null, focusKey = null, selStart = 0, selEnd = 0;
+    var edits = null, editDefaults = null, focus = null;
     if (sameTicket) {
       edits = {}; editDefaults = {};
-      Array.prototype.forEach.call(d.querySelectorAll('input, textarea'), function (f) {
-        if (!f.className) return;
-        var key = fieldKey(f);
+      var before = detailFields(d);
+      Object.keys(before).forEach(function (key) {
+        var f = before[key];
         edits[key] = f.value; editDefaults[key] = f.defaultValue;
-        if (f === document.activeElement) { focusKey = key; selStart = f.selectionStart; selEnd = f.selectionEnd; }
+        if (f === document.activeElement) focus = { key: key, start: f.selectionStart, end: f.selectionEnd };
       });
     }
     var idShort = String(t.id || '').slice(0, 8);
@@ -1687,27 +1714,23 @@
     // Put back the unsent text snapshotted above. Sent comments and added fields were cleared by their
     // handlers, so a committed draft is not resurrected.
     if (edits) {
-      Array.prototype.forEach.call(d.querySelectorAll('input, textarea'), function (f) {
-        if (!f.className) return;
-        var key = fieldKey(f);
+      var after = detailFields(d);
+      Object.keys(after).forEach(function (key) {
         // Only text the user changed: an untouched field takes its fresh value from the new content.
-        if (edits.hasOwnProperty(key) && edits[key] !== editDefaults[key]) f.value = edits[key];
+        if (edits.hasOwnProperty(key) && edits[key] !== editDefaults[key]) after[key].value = edits[key];
       });
-      if (focusKey) {
-        var refocus = d.querySelector('.' + focusKey);
-        if (refocus) { refocus.focus(); try { refocus.setSelectionRange(selStart, selEnd); } catch (e) {} }
-      }
+      var refocus = focus && after[focus.key];
+      if (refocus) { refocus.focus(); try { refocus.setSelectionRange(focus.start, focus.end); } catch (e) {} }
     }
     d.scrollTop = keepScroll;
-    d.setAttribute('data-detail-id', t.id);
-    d.setAttribute('data-detail-sig', sig);
+    markDetail(d, t.id, sig);
   }
   function hideDetailOverlay() {
     boardDetailOpen = false;
     post({ command: 'closeDetail' }); // the host stops refreshing the drawer
     // Forget the card's content so reopening starts clean: no stale unsent text, and a changed ticket rebuilds.
     var card = el('detailCard');
-    if (card) { card.removeAttribute('data-detail-id'); card.removeAttribute('data-detail-sig'); }
+    if (card) forgetDetail(card);
     var o = el('detailOverlay'); if (o) o.classList.add('hidden');
     if (detailTrap && o) { o.removeEventListener('keydown', detailTrap); detailTrap = null; }
     if (restoreFocusTo && restoreFocusTo.focus) restoreFocusTo.focus();
@@ -2479,6 +2502,9 @@
         document.addEventListener('mousemove', onMove);
         document.addEventListener('mouseup', onUp);
       });
+      // Re-apply the stored ratio whenever #layout changes size: its first layout, a return from the
+      // board (it was display:none, so setListFrac saw no width), and a narrowing window.
+      if (window.ResizeObserver) new ResizeObserver(applyListWidth).observe(el('layout'));
     })();
 
     // Global keyboard shortcuts. Runs alongside the overlay Esc/save handler
@@ -2490,7 +2516,7 @@
         // search box first, then clear the Selection (ticket `3662f8`).
         if (overlayOpen()) return;
         if (document.activeElement === el('searchBox')) { el('searchBox').blur(); return; }
-        if (escapeDeselects({ listView: view.mode === 'list', hasSelection: hasSelection(), busy: overlayOpen(), typing: isTyping() })) clearSelection();
+        if (escapeDeselects({ listView: view.mode === 'list', hasSelection: hasSelection(), typing: isTyping() })) clearSelection();
         return;
       }
       if (isTyping() || overlayOpen()) return; // no letter/arrow shortcuts while typing or in a modal

@@ -2,8 +2,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
 // The page is one IIFE with no exports and the repo has no jsdom; the split block sits between two
-// marker comments and is evaluated with stubbed collaborators (ticket `3662f8`, stories 22-33 and
-// 40 of spec `82b07e`). The drag itself and the layout are manual checks.
+// marker comments and is evaluated with stubbed collaborators (ticket `3662f8`, stories 22-33 of spec `82b07e`). The drag itself and the layout are manual checks.
 const js = readFileSync(new URL("../media/ticgit.js", import.meta.url), "utf8");
 const block = js.split("// --- split:begin ---")[1]?.split("// --- split:end ---")[0] ?? "";
 
@@ -11,7 +10,7 @@ interface Api {
   clampFrac: (frac: number, width: number) => number;
   applyListWidth: () => void;
   rememberListFrac: (frac: number) => void;
-  escapeDeselects: (ctx: { listView: boolean; hasSelection: boolean; busy: boolean; typing: boolean }) => boolean;
+  escapeDeselects: (ctx: { listView: boolean; hasSelection: boolean; typing: boolean }) => boolean;
   clearSelection: () => void;
 }
 
@@ -100,17 +99,16 @@ describe("page list/detail split (spec 82b07e: stories 22-33)", () => {
 });
 
 describe("page Esc-to-deselect (spec 82b07e: stories 30-33)", () => {
-  const ctx = { listView: true, hasSelection: true, busy: false, typing: false };
+  const ctx = { listView: true, hasSelection: true, typing: false };
 
-  it("deselects in list view with a Selection, nothing open, not typing", () => {
+  it("deselects in list view with a Selection, not typing", () => {
     expect(load().api.escapeDeselects(ctx)).toBe(true);
   });
 
-  it("stands down on the board, with no Selection, with something open, or while typing", () => {
+  it("stands down on the board, with no Selection, or while typing", () => {
     const { api } = load();
     expect(api.escapeDeselects({ ...ctx, listView: false })).toBe(false);
     expect(api.escapeDeselects({ ...ctx, hasSelection: false })).toBe(false);
-    expect(api.escapeDeselects({ ...ctx, busy: true })).toBe(false);
     expect(api.escapeDeselects({ ...ctx, typing: true })).toBe(false);
   });
 
