@@ -882,6 +882,45 @@
     placePop(renderActionMenu(ticketActions(t, anchor)), anchor);
   }
   // --- ticket-actions:end ---
+  // --- split:begin ---
+  // List/detail split (ticket `3662f8`, stories 22-33 of spec `82b07e`): the list's share of #layout is wide with
+  // no Selection and narrow with one; each ratio is retuned by dragging the #splitter while in that
+  // state and kept for the session only (the view retains its context while hidden).
+  var SPLIT_LIST_MIN = 220, SPLIT_DETAIL_MIN = 260;
+  var listWideW = 0.70, listNarrowW = 0.44;
+  // Keep both panes at their minimum width; when the container cannot fit both, the list minimum wins.
+  function clampFrac(frac, width) {
+    if (!(width > 0)) return frac;
+    var lo = SPLIT_LIST_MIN / width, hi = 1 - SPLIT_DETAIL_MIN / width;
+    if (hi < lo) return lo;
+    return Math.min(hi, Math.max(lo, frac));
+  }
+  function hasSelection() { return !!state.selectedId; }
+  function rememberListFrac(frac) { if (hasSelection()) listNarrowW = frac; else listWideW = frac; }
+  // Size the list to [frac] of #layout, clamped to both minimums; returns the applied fraction.
+  function setListFrac(frac) {
+    var r = el('layout').getBoundingClientRect();
+    if (!r.width) return null;
+    frac = clampFrac(frac, r.width);
+    el('list').style.width = (frac * 100) + '%';
+    return frac;
+  }
+  function applyListWidth() {
+    if (view.mode === 'list') setListFrac(hasSelection() ? listNarrowW : listWideW);
+  }
+  // Esc clears the Selection only where nothing else owns the key.
+  function escapeDeselects(ctx) {
+    return ctx.listView && ctx.hasSelection && !ctx.busy && !ctx.typing;
+  }
+  // Drop the Selection (never the Current Ticket) and tell the host to stop following its detail.
+  function clearSelection() {
+    state.selectedId = null; state.detailTicket = null; state.detailHistory = null;
+    post({ command: 'closeDetail' });
+    renderList();
+    renderDetail(el('detail'));
+    applyListWidth();
+  }
+  // --- split:end ---
   // Make [id] the Selection and show its detail, then put focus back on its freshly-created row
   // (renderList rebuilds the nodes) so a keyboard Enter does not drop focus to <body>.
   function selectTicket(id) {
@@ -1242,6 +1281,7 @@
   function renderList() {
     if (ld) cancelListDrag(); // a background re-render mid-drag would detach the dragged node
     var ul = el('list'); if (!ul) return;
+    applyListWidth();
     var prevScroll = ul.scrollTop;
     ul.innerHTML = '';
     var rows = applyView(state.tickets, view);
@@ -2311,6 +2351,9 @@
     el('dvovDelete').onclick = function () { delViewSubmit(); };
     el('delViewOverlay').addEventListener('click', function (e) { if (e.target === el('delViewOverlay')) hideDelViewOverlay(); });
     document.addEventListener('keydown', function (e) {
+      // While anything modal is open this listener owns Escape: stop the event so the shortcuts
+      // listener below cannot also act on it (closing a popover must not deselect the Ticket).
+      if (e.key === 'Escape' && overlayOpen()) e.stopImmediatePropagation();
       if (e.key === 'Escape' && openPop) { closePop(); return; }
       if (e.key === 'Escape' && !el('statsOverlay').classList.contains('hidden')) { hideStats(); return; }
       if (!el('importOverlay').classList.contains('hidden')) {
@@ -2342,14 +2385,43 @@
       else if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) saveOverlay();
     });
 
+    // Splitter drag: pointer events, not HTML5 drag. Live-resizes the list; on release the ratio is
+    // stored against the current Selection state.
+    (function () {
+      var sp = el('splitter');
+      if (!sp) return;
+      var frac = null;
+      function onMove(e) {
+        var r = el('layout').getBoundingClientRect();
+        if (!r.width) return;
+        frac = setListFrac((e.clientX - r.left) / r.width);
+      }
+      function onUp() {
+        document.body.classList.remove('resizing');
+        document.removeEventListener('mousemove', onMove);
+        document.removeEventListener('mouseup', onUp);
+        if (frac !== null) rememberListFrac(frac);
+        frac = null;
+      }
+      sp.addEventListener('mousedown', function (e) {
+        if (e.button !== 0) return;
+        e.preventDefault();
+        document.body.classList.add('resizing');
+        document.addEventListener('mousemove', onMove);
+        document.addEventListener('mouseup', onUp);
+      });
+    })();
+
     // Global keyboard shortcuts. Runs alongside the overlay Esc/save handler
     // above; the two never act on the same key in the same state.
     document.addEventListener('keydown', function (e) {
       if (e.metaKey || e.ctrlKey || e.altKey) return; // modifier combos handled elsewhere
       if (e.key === 'Escape') {
-        // The overlay Esc chain is handled by the other listener; here we only
-        // release the search box when nothing else is open.
-        if (!overlayOpen() && document.activeElement === el('searchBox')) el('searchBox').blur();
+        // The overlay Esc chain (above) stops the event when it acts. Otherwise: release the
+        // search box first, then clear the Selection (ticket `3662f8`).
+        if (overlayOpen()) return;
+        if (document.activeElement === el('searchBox')) { el('searchBox').blur(); return; }
+        if (escapeDeselects({ listView: view.mode === 'list', hasSelection: hasSelection(), busy: overlayOpen(), typing: isTyping() })) clearSelection();
         return;
       }
       if (isTyping() || overlayOpen()) return; // no letter/arrow shortcuts while typing or in a modal
