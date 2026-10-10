@@ -757,63 +757,131 @@
     });
     placePop(pop, anchor);
   }
-  // Kebab (⋮) relationship menu — shared by list rows and kanban cards. Reuses
-  // the same popover/placePop/togglePop/closePop mechanism as the assign/
-  // points/move popovers, and hands off to ticketPicker (Task 11) for the
-  // three actions that need to choose another ticket.
+  // --- ticket-actions:begin ---
+  // One action list per Ticket (ticket `47315b`, stories 7-21 of spec `82b07e`), shared by
+  // the kebab (⋮) and the right-click menu so the two can never drift apart. The block is
+  // evaluated on its own by test/page.contextMenu.test.ts.
   //
-  // id/value direction matters here — getting it backwards mutates the wrong
-  // ticket:
-  //   - Add sub-issue: the PICKED ticket becomes t's child, so the picked id
-  //     is the `id` in setParent and t.id is the `value` (new parent).
-  //   - Set parent: t itself is reparented, so t.id is the `id` and the
-  //     picked ticket is the `value`.
-  //   - Add dependency: t is the ticket gaining a dependency, so t.id is the
-  //     `id` and the picked ticket is the `value` (the thing depended on).
-  function kebabMenu(anchor, t) {
-    if (togglePop(anchor)) return;
-    closePop();
-    var descIds = descendantIds(t);
-    var ancIds = ancestorIds(t);
-    var actions = [
-      ['Add sub-issue', function () {
-        // Picked becomes t's child: exclude t's ancestors (picking one would
-        // cycle) plus descendants (already nested — a no-op reparent).
-        ticketPicker(anchor, [t.id].concat(descIds).concat(ancIds), function (pickedChildId) {
-          post({ command: 'setParent', id: pickedChildId, value: t.id });
-        });
-      }],
-      ['Set parent…', function () {
-        // t is reparented onto the picked ticket: exclude t's descendants
-        // (picking one as t's new parent would create a cycle).
-        ticketPicker(anchor, [t.id].concat(descIds), function (pickedParentId) {
-          post({ command: 'setParent', id: t.id, value: pickedParentId });
-        });
-      }],
-      ['Add dependency…', function () {
-        ticketPicker(anchor, [t.id].concat(t.dependsOn || []), function (pickedDepId) {
-          post({ command: 'addDep', id: t.id, value: pickedDepId });
-        });
-      }],
-      ['Remove from parent', function () {
-        post({ command: 'setParent', id: t.id, value: '' });
-      }],
-      ['Delete ticket…', function () {
-        post({ command: 'deleteTicket', id: t.id }); // the host confirms (ticket `4f1eae`)
-      }, true]
-    ];
-    var pop = document.createElement('div'); pop.className = 'popover menu';
-    pop.innerHTML = actions.map(function (a, i) {
-      return '<button type="button" class="pop-item' + (a[2] ? ' danger' : '') + '" data-i="' + i + '">' + esc(a[0]) + '</button>';
-    }).join('');
+  // Resolve the row/card element for a ticket id, or a stand-in exposing getAttribute('data-id'):
+  // the open*Popover(card, anchor) functions only read data-id off their card argument.
+  function cardFor(id) {
+    var found = document.querySelector('[data-id="' + id + '"]');
+    if (found) return found;
+    return { getAttribute: function (k) { return k === 'data-id' ? id : null; } };
+  }
+  // A fake anchor at a cursor point: placePop only reads getBoundingClientRect() and may call
+  // focus()/setAttribute(), so the follow-on popovers position at the mouse.
+  function pointAnchor(x, y) {
+    return {
+      getBoundingClientRect: function () {
+        return { left: x, top: y, right: x, bottom: y, width: 0, height: 0, x: x, y: y };
+      },
+      focus: function () {},
+      setAttribute: function () {},
+      removeAttribute: function () {}
+    };
+  }
+  // One icon+label button per action, a thin separator between groups, danger styling for the
+  // destructive item. The caller positions it with placePop(node, anchor).
+  function renderActionMenu(actions) {
+    var pop = document.createElement('div');
+    pop.className = 'popover menu';
+    var html = '', prevGroup = null;
+    actions.forEach(function (a, i) {
+      if (prevGroup !== null && a.group !== prevGroup) html += '<div class="pop-sep" role="separator"></div>';
+      prevGroup = a.group;
+      html += '<button type="button" class="pop-item' + (a.danger ? ' danger' : '') + '" data-i="' + i + '">' +
+        ic(a.icon) + esc(a.label) + '</button>';
+    });
+    pop.innerHTML = html;
     Array.prototype.forEach.call(pop.querySelectorAll('.pop-item'), function (b, i) {
       b.addEventListener('click', function (e) {
         e.stopPropagation();
         closePop();
-        actions[i][1]();
+        actions[i].run();
       });
     });
-    placePop(pop, anchor);
+    return pop;
+  }
+  // Each action: { label, icon, run, danger?, group }, group in 'open' | 'field' | 'rel' | 'danger'
+  // (separators fall between groups). `anchor` is what the follow-on pickers and popovers
+  // position against. id/value direction matters here: getting it backwards mutates the wrong
+  // ticket.
+  //   - Add sub-issue: the PICKED ticket becomes t's child, so the picked id is the `id` in
+  //     setParent and t.id is the `value` (new parent).
+  //   - Set parent: t itself is reparented, so t.id is the `id` and the picked ticket is the
+  //     `value`.
+  //   - Add dependency: t is the ticket gaining a dependency, so t.id is the `id` and the picked
+  //     ticket is the `value` (the thing depended on).
+  function ticketActions(t, anchor) {
+    var descIds = descendantIds(t);
+    var ancIds = ancestorIds(t);
+    var actions = [
+      { group: 'open', label: 'Open', icon: 'show', run: function () { openFromMenu(t.id); } },
+      { group: 'field', label: 'Change status…', icon: 'move', run: function () { openMovePopover(cardFor(t.id), anchor); } },
+      { group: 'field', label: 'Assign…', icon: 'assignee', run: function () { openAssignPopover(cardFor(t.id), anchor); } },
+      { group: 'field', label: 'Set priority…', icon: 'priority', run: function () { openPriorityPopover(cardFor(t.id), anchor); } },
+      { group: 'field', label: 'Set points…', icon: 'points', run: function () { openPointsPopover(cardFor(t.id), anchor); } },
+      { group: 'rel', label: 'Add sub-issue…', icon: 'subtree', run: function () {
+        // Picked becomes t's child: exclude t's ancestors (picking one would cycle) plus
+        // descendants (already nested, a no-op reparent).
+        ticketPicker(anchor, [t.id].concat(descIds).concat(ancIds), function (pickedChildId) {
+          post({ command: 'setParent', id: pickedChildId, value: t.id });
+        });
+      } },
+      { group: 'rel', label: 'Set parent…', icon: 'parent', run: function () {
+        // t is reparented onto the picked ticket: exclude t's descendants (picking one as t's
+        // new parent would create a cycle).
+        ticketPicker(anchor, [t.id].concat(descIds), function (pickedParentId) {
+          post({ command: 'setParent', id: t.id, value: pickedParentId });
+        });
+      } },
+      { group: 'rel', label: 'Add dependency…', icon: 'link', run: function () {
+        ticketPicker(anchor, [t.id].concat(t.dependsOn || []), function (pickedDepId) {
+          post({ command: 'addDep', id: t.id, value: pickedDepId });
+        });
+      } }
+    ];
+    if (t.parent) {
+      actions.push({ group: 'rel', label: 'Remove from parent', icon: 'promote', run: function () {
+        post({ command: 'setParent', id: t.id, value: '' });
+      } });
+    }
+    // Destructive and last; the host confirms before deleting (ticket `4f1eae`).
+    actions.push({ group: 'danger', label: 'Delete ticket…', icon: 'trash', danger: true, run: function () {
+      post({ command: 'deleteTicket', id: t.id });
+    } });
+    return actions;
+  }
+  // Kebab (⋮): the full list, anchored under the button; toggles closed on a repeat click.
+  function kebabMenu(anchor, t) {
+    if (togglePop(anchor)) return;
+    closePop();
+    placePop(renderActionMenu(ticketActions(t, anchor)), anchor);
+  }
+  // Right-click: the same list at the cursor. Acts on the right-clicked Ticket, never on the
+  // Selection, and leaves the Selection alone (only Open changes it).
+  function contextMenu(e, t) {
+    e.preventDefault();
+    e.stopPropagation();
+    closePop();
+    var anchor = pointAnchor(e.clientX, e.clientY);
+    placePop(renderActionMenu(ticketActions(t, anchor)), anchor);
+  }
+  // Row/card contextmenu listener. Only rows and cards suppress the native menu; an open
+  // popover's own targets keep it.
+  function onRowContextMenu(e, t) {
+    if (e.target.closest('.popover')) return;
+    contextMenu(e, t);
+  }
+  // --- ticket-actions:end ---
+  // Open a Ticket from a menu action: the in-board drawer on the board, the Selection in the
+  // list (same as clicking the row).
+  function openFromMenu(id) {
+    if (document.querySelector('.bcard[data-id="' + id + '"]')) { openCardDetail(id); return; }
+    state.selectedId = id; post({ command: 'show', id: id }); renderList();
+    var again = document.querySelector('li.row[data-id="' + id + '"]');
+    if (again) again.focus();
   }
 
   // Pointer-based drag (NOT HTML5 draggable — that enters a native drag loop
@@ -975,6 +1043,11 @@
           if (t) kebabMenu(keb, t);
         });
       }
+      card.addEventListener('contextmenu', function (e) {
+        var id = card.getAttribute('data-id');
+        var t = null; (state.tickets || []).forEach(function (x) { if (x.id === id) t = x; });
+        if (t) onRowContextMenu(e, t);
+      });
       // ⊟ sub-issue badge → drill the board down to this parent's subtree.
       var sub = card.querySelector('[data-act="subtree"]');
       if (sub) {
@@ -1258,6 +1331,7 @@
       if (kebabBtn) kebabBtn.onclick = function (e) {
         e.stopPropagation(); kebabMenu(kebabBtn, t);
       };
+      li.addEventListener('contextmenu', function (e) { onRowContextMenu(e, t); });
       var closeEl = li.querySelector('[data-act="close"]');
       if (closeEl) closeEl.onclick = function (e) {
         e.stopPropagation(); post({ command: 'close', id: t.id });

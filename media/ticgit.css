@@ -420,6 +420,9 @@ body { margin:0; background:var(--ground); color:var(--fg); font-family:var(--ui
    the assign/points/move popovers) — no extra layout rules needed beyond
    keeping labels on one line. */
 .menu .pop-item { white-space: nowrap; }
+/* The full ticket action list is taller than the small field popovers. */
+.popover.menu { max-height: min(80vh, 420px); }
+.menu .pop-sep { border-top: 1px solid var(--border); margin: 2px 0; }
 
 /* --- relationship badges (list rows / kanban cards) --- */
 .relbadge {
