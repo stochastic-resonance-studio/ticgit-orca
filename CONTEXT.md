@@ -22,7 +22,11 @@ _Avoid_: Repo root, workspace folder, project
 
 **Current Ticket**:
 The one Ticket `ti` has checked out for the user to work on. Checkout, Next and Close change it.
-_Avoid_: Active ticket, selected ticket (the UI's selection is a different thing)
+_Avoid_: Active ticket, selected ticket (use Selection for the UI notion)
+
+**Selection**:
+The Ticket whose detail the list view shows. A purely UI notion, independent of the Current Ticket; clearing it (Esc) changes nothing in `ti`. Actions from a Ticket's context menu act on the Ticket right-clicked, not on the Selection.
+_Avoid_: Current Ticket, active ticket, open ticket
 
 **Close**:
 The action that sets a Ticket's State to `resolved`, and so its Status to `closed`, records who closed it, and clears the Current Ticket.
