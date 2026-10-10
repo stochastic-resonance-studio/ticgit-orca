@@ -6,16 +6,17 @@ The frontend was originally forked from the JetBrains plugin's `ticgit.html/.css
 
 ## Last-Synced Commit
 
-- **Synced commit**: `535d914` (`535d9148b5fad7d83366dece282d030554fefb94`)
-- **Ported delta**: `9690a61..535d914` (0.5.3 list row layout: quick-actions on the sub-line, close button disabled not hidden)
-- **Previous delta**: `53380e5..9690a61` (tickets `4f1eae`, `c5af65`, `01eea3`, `909ec8`, `039486`, under spec `ac9315`)
+- **Synced commit**: `12c1c19` (`12c1c190cb60a9a04b5321cf21093b7a51a49039`)
+- **Ported delta**: `535d914..12c1c19` (0.5.4 created dates, 0.6.0 right-click context menu, 0.6.1 resizable list/detail split and autorefresh detail fixes; tickets `6a8802`, `47315b`, `3662f8`, `d24805`, recorded in `ebe6f6` under spec `82b07e`)
+- **Previous delta**: `9690a61..535d914` (0.5.3 list row layout: quick-actions on the sub-line, close button disabled not hidden)
+- **Earlier delta**: `53380e5..9690a61` (tickets `4f1eae`, `c5af65`, `01eea3`, `909ec8`, `039486`, under spec `ac9315`)
 - **Earlier delta**: `54e240e..53380e5` (tickets `692da4`, `b31e9a`, `6c4b6d`, `d449a1`, `89bcec`, `e1d31f`, `b77885`, `b4c4f4`, `7d6ec6`, `30ae11`, under spec `8bb06c`)
 - **Earlier delta**: `ceb44e4..54e240e` (tickets `4d408a`, `53123a`, `72f66e`, recorded in `503747` under epic `5c6f44`)
 
 To inspect changes introduced in JetBrains since this commit:
 
 ```sh
-git -C ../ticgit-jetbrains log 535d914..HEAD -- src/main/resources/toolwindow src/main/kotlin
+git -C ../ticgit-jetbrains log 12c1c19..HEAD -- src/main/resources/toolwindow src/main/kotlin
 ```
 
 Generic form for any `<sha>`:
@@ -42,9 +43,12 @@ The following JetBrains-specific components and changes are intentionally exclud
 4. **`ticgit` Skill Docs**: Agent skills documentation specific to the JetBrains plugin development setup.
 5. **`setStatus` Removal**: The JetBrains plugin removed a dead `setStatus` client method. The VS Code extension never implemented `setStatus` (there is no `ti status` CLI command; ticket status is derived from State as documented in `CONTEXT.md`), so there was no counterpart to remove.
 6. **Polling auto-refresh (JetBrains 0.4.0)**: JetBrains refreshes its tool window on a timer (`RefreshPolicy`, the persisted auto-refresh settings and their settings UI, commits `f676671`, `654b589`, `ed492de`, `42f44d8`, `f734e22`, `a35a9c4`). The VS Code extension keeps the view live with a file-system watcher on the git-meta files plus a refresh when the view regains focus (ticket `e05235`), so a polling timer would duplicate it.
-7. **JetBrains release/changelog commits**: `ce5dcf6`, `333bc45`, `0b127f6`, `53380e5` are not applicable (the VS Code repo has no changelog).
+7. **JetBrains release/changelog commits**: `ce5dcf6`, `333bc45`, `0b127f6`, `53380e5` are not applicable (the VS Code repo's `CHANGELOG.md` tracks its own releases, not JetBrains').
 8. **JS-rendered hover tooltips (JetBrains `019b45f`)**: JCEF off-screen rendering ignores native `title`, so JetBrains renders tooltips in JS. VS Code webviews show native `title` tooltips, so the icons port (ticket `909ec8`, under spec `ac9315`) deliberately deviates: it keeps the `title` attributes and adds no JS tooltips.
 9. **JetBrains release/changelog commits (0.5.0 to 0.5.2)**: `749a297`, `28ead38`, `c0a661c`, `9690a61` are not applicable.
+10. **App-wide native context-menu suppression (JetBrains `15b8933`, `bf98778`)**: JetBrains suppresses the native right-click menu everywhere and then re-adds Copy/Paste exceptions. A VS Code webview's native menu is only Cut/Copy/Paste, which is useful in the drawer, comment box and code fields, so only list rows and board cards suppress it (ticket `47315b`, under spec `82b07e`).
+11. **JetBrains release/changelog commits (0.5.4 to 0.6.1)**: `e215470`, `1525a70`, `12c1c19`, plus the JetBrains changelog entries `dc09474` and `30af990`, are not applicable. Nothing is published from this repo; the VS Code `CHANGELOG.md` has an Unreleased section instead.
+12. **JetBrains design, plan and spec documents**: `393bdac`, `ab96aec`, `f593af0`, `7324275` live under the JetBrains `docs/` folder and describe its own implementation. They are a reference for intent only.
 
 Note: the `ti next` ordering change (`deferred`/`backlog` tags, `--include-deferred`) and `ti hook` live in the `ti` repo and are not yet in JetBrains, so VS Code only inherits the ordering from the CLI (spec `ac9315`).
 
