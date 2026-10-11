@@ -1,6 +1,6 @@
 (function () {
   function post(msg) { if (window.__ticgitPost) window.__ticgitPost(JSON.stringify(msg)); }
-  var copyAnchor = null; // the id badge last double-clicked, awaiting the host's 'copied' ack
+  var copyAnchor = null; // the id badge last copied, awaiting the host's 'copied' ack
   function showCopyToast(anchor) {
     var tip = document.getElementById('copyToast');
     if (!tip) { tip = document.createElement('div'); tip.id = 'copyToast'; tip.className = 'copy-toast'; document.body.appendChild(tip); }
@@ -23,10 +23,12 @@
     post({ command: 'copyId', id: id });
     return true;
   }
-  function onCopyIdClick(target) {
+  function copiesOnClick(badge) { return !!(badge.classList && badge.classList.contains('copyid-click')); }
+  function onCopyIdClick(target, clickCount) {
     var n = target && target.closest && target.closest('.copyid');
     if (!n) return false;
-    if (n.classList && n.classList.contains('copyid-click')) copyIdFrom(n);
+    // The 2nd click of a double-click must not copy (and toast) again.
+    if (copiesOnClick(n) && !(clickCount > 1)) copyIdFrom(n);
     return true; // swallow every click on a badge so the row/card doesn't open mid-copy
   }
   // --- copy-id:end ---
@@ -2419,11 +2421,11 @@
     // detail's badge; swallow the single clicks (capture phase) so the row/card doesn't open
     // mid-copy (tickets `b31e9a`, `00aa36`).
     document.addEventListener('click', function (e) {
-      if (onCopyIdClick(e.target)) e.stopPropagation();
+      if (onCopyIdClick(e.target, e.detail)) e.stopPropagation();
     }, true);
     document.addEventListener('dblclick', function (e) {
       var n = e.target.closest && e.target.closest('.copyid');
-      if (!n || (n.classList && n.classList.contains('copyid-click'))) return; // already copied on click
+      if (!n || copiesOnClick(n)) return; // already copied on click
       e.preventDefault(); e.stopPropagation();
       copyIdFrom(n);
     });
