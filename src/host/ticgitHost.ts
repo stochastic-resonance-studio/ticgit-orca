@@ -46,7 +46,7 @@ export function createTicgitHost(deps: HostDeps) {
   };
   const statusWatch = service.onDidChange(syncStatusBar);
 
-  // Pages currently attached (sidebar, later an editor tab), and a New Ticket request that found none.
+  // Pages currently attached (Side view, later an editor tab), and a New Ticket request that found none.
   const ports = new Set<WebviewPort>();
   let newTicketPending = false;
   let gotoPendingId: string | null = null;

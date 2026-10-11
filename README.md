@@ -26,7 +26,7 @@ Fastest way to run and debug.
 1. Open this folder in VS Code.
 2. Press **F5** (Run and Debug, configuration **Run Extension**). It runs `pnpm: build` first, then opens a second VS Code window with the extension loaded.
 3. In that new window, open a folder that is a git repository with TicGit initialized (see [Create a test repository](#create-a-test-repository)).
-4. Click the **TicGit** icon in the Activity Bar.
+4. Open the Side view: click the **TicGit** item in the status bar, or open the secondary side bar (**Ctrl+Alt+B**) and pick TicGit. It lives in the secondary side bar, not the Activity Bar; to give it more room, use VS Code's **View: Toggle Maximized Secondary Side Bar**.
 
 After changing code, run `pnpm build` and reload the development window (**Developer: Reload Window**), or stop and press F5 again. Webview HTML, CSS and JS live in `media/`; use **TicGit: Reload View** to rebuild just the page.
 

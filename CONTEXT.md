@@ -20,6 +20,10 @@ _Avoid_: State (a different concept), category
 A git repository the extension operates on, as reported by VS Code's built-in Git extension. A workspace can have several.
 _Avoid_: Repo root, workspace folder, project
 
+**Side view**:
+The TicGit UI as shown in VS Code's secondary side bar, where it lives by default. Distinct from the editor tab that "Open in Editor" opens, which shows the same UI wherever the user places it.
+_Avoid_: Sidebar (VS Code has a primary and a secondary one), panel (VS Code's bottom area, a different thing)
+
 **Current Ticket**:
 The one Ticket `ti` has checked out for the user to work on. Checkout, Next and Close change it.
 _Avoid_: Active ticket, selected ticket (use Selection for the UI notion)

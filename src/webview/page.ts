@@ -4,7 +4,7 @@ import * as vscode from "vscode";
 import type { WebviewPort } from "../host/webviewPort";
 import { pageHtml } from "./html";
 
-/** The webview options both hosts (sidebar view, editor tab) need to serve the forked front end. */
+/** The webview options both hosts (Side view, editor tab) need to serve the forked front end. */
 export function webviewOptions(extensionUri: vscode.Uri): vscode.WebviewOptions {
   return { enableScripts: true, localResourceRoots: [vscode.Uri.joinPath(extensionUri, "media")] };
 }

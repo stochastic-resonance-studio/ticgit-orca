@@ -13,7 +13,7 @@ export class TicgitViewProvider implements vscode.WebviewViewProvider {
 
   private view: vscode.WebviewView | undefined;
 
-  /** Whether the sidebar view is currently shown (the status bar click toggles on it). */
+  /** Whether the Side view is currently shown (the status bar click toggles on it). */
   get visible(): boolean {
     return this.view?.visible ?? false;
   }

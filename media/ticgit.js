@@ -12,6 +12,24 @@
     if (tip._t) clearTimeout(tip._t);
     tip._t = setTimeout(function () { tip.classList.remove('show'); }, 1200);
   }
+  // --- copy-id:begin ---
+  // Copies the id behind a `.copyid` badge and remembers the badge for the 'copied' toast.
+  // Ticket `00aa36`: the detail's id badge (`.copyid-click`) copies on a single click; the
+  // badges inside rows and cards stay double-click so a single click still opens the ticket.
+  function copyIdFrom(badge) {
+    var id = badge && badge.getAttribute('data-copy');
+    if (!id) return false;
+    copyAnchor = badge;
+    post({ command: 'copyId', id: id });
+    return true;
+  }
+  function onCopyIdClick(target) {
+    var n = target && target.closest && target.closest('.copyid');
+    if (!n) return false;
+    if (n.classList && n.classList.contains('copyid-click')) copyIdFrom(n);
+    return true; // swallow every click on a badge so the row/card doesn't open mid-copy
+  }
+  // --- copy-id:end ---
   function el(id) { return document.getElementById(id); }
   // One sprite of <symbol>s sits at the top of the body (ticket `909ec8`). Icons are decorative, so
   // every button keeps its own aria-label or text, and they take the theme colour via currentColor.
@@ -1618,7 +1636,7 @@
     d.innerHTML =
       '<div class="d-head"><h2>' + esc(t.title) + '</h2>' +
         '<div class="meta">' + chip(t.state) +
-          '<span class="kv">id <b class="copyid" title="Double-click to copy id" data-copy="' + esc(t.id) + '">#' + esc(idShort) + '</b></span>' +
+          '<span class="kv">id <b class="copyid copyid-click" title="Click to copy id" data-copy="' + esc(t.id) + '">#' + esc(idShort) + '</b></span>' +
           '<span class="kv">assignee <b>' + esc(t.assigned || '—') + '</b></span>' +
           '<span class="kv">points <b>' + esc(t.points || '–') + '</b></span>' +
           '<span class="kv">priority <b>' + esc(t.priority || '–') + '</b></span>' +
@@ -2397,17 +2415,17 @@
     document.addEventListener('click', function (e) {
       if (openPop && !openPop.contains(e.target) && !e.target.closest('[data-act]')) closePop();
     });
-    // Copy the full ticket id on double-click of its id badge; swallow the
-    // single clicks (capture phase) so the row/card doesn't open mid-copy (ticket `b31e9a`).
+    // Copy the full ticket id on double-click of a row/card id badge, or on a single click of the
+    // detail's badge; swallow the single clicks (capture phase) so the row/card doesn't open
+    // mid-copy (tickets `b31e9a`, `00aa36`).
     document.addEventListener('click', function (e) {
-      if (e.target.closest && e.target.closest('.copyid')) { e.stopPropagation(); }
+      if (onCopyIdClick(e.target)) e.stopPropagation();
     }, true);
     document.addEventListener('dblclick', function (e) {
       var n = e.target.closest && e.target.closest('.copyid');
-      if (!n) return;
+      if (!n || (n.classList && n.classList.contains('copyid-click'))) return; // already copied on click
       e.preventDefault(); e.stopPropagation();
-      var id = n.getAttribute('data-copy');
-      if (id) { copyAnchor = n; post({ command: 'copyId', id: id }); }
+      copyIdFrom(n);
     });
     document.addEventListener('mousemove', onBoardMouseMove);
     document.addEventListener('mouseup', onBoardMouseUp);
