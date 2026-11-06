@@ -6,9 +6,9 @@ Vocabulary (Ticket, State, Status, Root) is in [`CONTEXT.md`](CONTEXT.md). Two d
 
 ## Requirements
 
-- VS Code 1.90 or newer, with the built-in **Git** extension enabled (`git.enabled`). Ticket Roots come from it.
+- VS Code 1.106 or newer, with the built-in **Git** extension enabled (`git.enabled`). Ticket Roots come from it.
 - Node.js 22 and [pnpm](https://pnpm.io) (`corepack enable` picks the version pinned in `package.json`), to build from source.
-- The `ti` CLI, version 0.3.x (developed against 0.3.1). Check with `ti --version`.
+- The `ti` CLI, version 0.4.1 or newer (developed against 0.4.1). Check with `ti --version`.
   - The extension looks for `ti` in the `ticgit.binaryPath` setting, then on `PATH`, then in common install directories such as `~/.cargo/bin`. A VS Code launched from the desktop often lacks `~/.cargo/bin` on `PATH`; the fallback covers that.
 - Optional: `gh` (GitHub CLI), only for **Import from GitHub**.
 
