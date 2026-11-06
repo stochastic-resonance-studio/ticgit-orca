@@ -43,3 +43,7 @@ _Avoid_: Remove, Close (a different concept)
 **Initialized**:
 A Root whose repository holds `ti`'s ticket metadata store, created by `ti init`. An empty ticket list does not show it: an uninitialized Root and an initialized one with no Tickets both list nothing. Independent of whether the Root has a sync remote.
 _Avoid_: Ready (collides with the `ready-for-agent` triage tag), set up
+
+**Sync**:
+The action that pulls the remote's Tickets, merges them into the local ones, then pushes the merged result back. Distinct from a push on its own, which sends local changes without pulling first. A Sync that reports success means every local change is on the remote.
+_Avoid_: Upload, publish, refresh (that only re-reads local Tickets)
