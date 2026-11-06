@@ -82,6 +82,20 @@ export function syncErrorText(label: OperationLabel | undefined, rawMessage: str
       title: "No sync remote configured",
       body: "TicGit has no git-meta remote to sync with. Run `ti init` in this repo (with a git remote configured) to enable ticket sync, then retry.",
     };
+  if (label === "sync" || label === "push") {
+    const raw = rawMessage.toLowerCase();
+    // ticket `534284`: `ti` fails these loudly since 0.4.1 instead of reporting success.
+    if (raw.includes("rejected as non-fast-forward"))
+      return {
+        title: "Another clone pushed first",
+        body: "Ticket changes kept arriving on the remote while TicGit was pushing, so it gave up. Nothing was lost locally. Run Sync again.",
+      };
+    if (raw.includes("failed `ti verify`"))
+      return {
+        title: "Ticket data failed verification",
+        body: "TicGit refused to push because the local ticket store failed `ti verify`. Run `ti reindex` in a terminal, then retry. Open Output for the details.",
+      };
+  }
   return (label && operations[label].failure) || null;
 }
 

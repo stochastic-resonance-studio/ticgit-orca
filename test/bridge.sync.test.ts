@@ -106,6 +106,40 @@ describe("sync, push and import failures through the webview bridge", () => {
     ]);
   });
 
+  it.each(["sync", "push"])("maps a push rejected after retries on %s to a retry-sync warning (ticket 534284)", async (command) => {
+    const raw =
+      "Error: push to origin rejected as non-fast-forward after 5 attempt(s): the remote meta ref kept advancing under us. Nothing was lost locally; run `ti sync` again.";
+    const h = createHarness({ script: script({ write: () => fail(raw) }) });
+
+    await h.send({ command });
+
+    expect(h.notifications()).toEqual([
+      {
+        level: "warning",
+        message:
+          "TicGit: Another clone pushed first. Ticket changes kept arriving on the remote while TicGit was pushing, so it gave up. Nothing was lost locally. Run Sync again.",
+        buttons: ["Open Output"],
+      },
+    ]);
+  });
+
+  it.each(["sync", "push"])("maps a verify-gate refusal on %s to a reindex warning (ticket 534284)", async (command) => {
+    const raw =
+      "Error: refusing to push: 1 of 12 ticket(s) failed `ti verify`:\n  ab12cd: bad\nFix the store (e.g. `ti reindex`) or re-run with --no-verify.";
+    const h = createHarness({ script: script({ write: () => fail(raw) }) });
+
+    await h.send({ command });
+
+    expect(h.notifications()).toEqual([
+      {
+        level: "warning",
+        message:
+          "TicGit: Ticket data failed verification. TicGit refused to push because the local ticket store failed `ti verify`. Run `ti reindex` in a terminal, then retry. Open Output for the details.",
+        buttons: ["Open Output"],
+      },
+    ]);
+  });
+
   it("matches the missing-remote text regardless of case", async () => {
     const h = createHarness({ script: script({ write: () => fail("NO METADATA REMOTES CONFIGURED") }) });
 
