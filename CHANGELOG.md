@@ -1,5 +1,59 @@
 # Changelog
 
+## v0.1.0 - 2026-11-06
+
+### Features
+
+- friendly text for push-rejected and verify-gate sync failures (ticket 534284)
+- move TicGit view to secondary sidebar and add single-click ID copy functionality
+- draggable list/detail splitter with Esc-to-deselect (JetBrains 0.6.1)
+- right-click context menu on rows and cards (JetBrains 0.6.0)
+- show created dates on rows, cards and drawer (JetBrains 0.5.4)
+- list row layout, quick-actions on sub-line and disabled close (JetBrains 0.5.3)
+- icon sprite and icons on every button (ticket 909ec8)
+- inline quick-actions on list rows and priority chip on board cards (ticket 01eea3)
+- nested sub-issue tree, relation status dots and Markdown descriptions (ticket c5af65)
+- delete a Ticket, close-guard text and --depends-on (ticket 4f1eae)
+- record JetBrains sync point 53380e5 (ticket 30ae11)
+- code reviews panel (ticket 7d6ec6)
+- writeups panel (ticket b4c4f4)
+- manage users mailmap from tool window (ticket b77885)
+- import source picker for github and linear (ticket e1d31f)
+- edit code uri and custom metadata in drawer (ticket 89bcec)
+- stats dashboard in overflow menu (ticket d449a1)
+- ticket change history in the drawer (ticket 6c4b6d)
+- double-click ticket id to copy it (ticket b31e9a)
+- initialized root detection and in-panel init (ticket 692da4)
+- port page fixes and mine toggle (ticket 72f66e)
+- next ticket picking, checkout, and jump (ticket 53123a)
+- close ticket from list row and drawer (ticket 4d408a)
+- open the UI in an editor tab sharing the host with the sidebar
+- palette commands, status bar and Reload View
+- sync, push and GitHub import with prerequisite probes
+- live refresh watcher on each Root's git dir
+- live-applied UI settings pushed to the webview
+- manage sub-issue and dependency links from the bridge
+- kanban board blocked-drag warning via native modal
+- saved views and current user in state, saveView and deleteView
+- create and batched-edit forms
+- single-field writes with native notifications
+- ticket detail drawer with refresh-on-change
+- resolve ti binary and gate on workspace trust
+- discover Roots from the built-in Git extension
+- walking skeleton, ticket list over a fake-able runner
+
+### Fixes
+
+- read the ti 0.4 history JSON shape (ticket cb9074)
+- background refresh leaves the shown detail alone (JetBrains 0.6.1)
+- review follow-ups for the JetBrains 0.5 port (ticket ac9315)
+- review follow-ups for the JetBrains port (ticket 8bb06c)
+- page reads Ticket Status, not State, for everything that means open/closed
+- watch only the files ticket data lives in, not every top-level git file
+- name a partial tag update; run the extension on the workspace side
+- an explicit ticgit.binaryPath that is not executable means ti not found
+- address review of walking skeleton
+
 ## [Unreleased]
 
 ### Changed
