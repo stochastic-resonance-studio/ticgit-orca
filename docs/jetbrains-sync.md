@@ -32,7 +32,7 @@ The extension shells out to `ti`, so changes in the `ticgit` repo (`../ticgit`) 
 Reviewed delta and what it meant here:
 
 - `64dfdc7` changed `ti history --json` to `{action, field, value, by, at}`. The parser reads both shapes (ticket `cb9074`).
-- `b778e5d`, `8c6c696`, `36a9366`: `ti sync` and `ti push` retry on non-fast-forward and run the `ti verify` gate on each attempt, and now fail with `PushRejected` or `VerifyFailed`. Both get friendly text (ticket `534284`). The `push_retries` and `updated` fields in `ti sync --json` and the new report lines are not surfaced yet (ticket `0352e0`).
+- `b778e5d`, `8c6c696`, `36a9366`: `ti sync` and `ti push` retry on non-fast-forward and run the `ti verify` gate on each attempt, and now fail with `PushRejected` or `VerifyFailed`. Both get friendly text (ticket `534284`). The `pulled`, `updated` and `push_retries` fields of `ti sync --json` / `ti push --json` are surfaced in the Sync and Push toasts and the Output channel (ticket `0352e0`). Extension-ahead: the JetBrains plugin still shows a fixed success toast, and no port is planned.
 - `42ef9d2`: `ti next` picks open sub-issues before their parent. Inherited through `ti next --json`; no extension change.
 - `6d3112f`, `343c113`, `0dc9b86`: `ti hook` exit status, `ti reindex` auto-backfill, and ghost-ticket cleanup in `verify`/`reindex`. CLI-only, nothing to port. `ti push --no-verify` is deliberately not exposed.
 

@@ -159,6 +159,59 @@ export function parseHistory(text: string): HistoryEntry[] {
   return raw.map(parseHistoryEntry).sort((a, b) => Date.parse(b.at) - Date.parse(a.at) || 0);
 }
 
+/** A Ticket named by `ti sync --json` in its `pulled` and `updated` lists: the full id and the title. */
+export interface SyncTicketRef {
+  id: string;
+  title: string;
+}
+
+/**
+ * What one `ti sync --json` or `ti push --json` did (ticket `0352e0`): the Tickets the
+ * pull brought in or changed, the count on the remote after the push, and how many times
+ * the push merged a remote that advanced under it. `ti push` has no pull, so its lists are empty.
+ */
+export interface SyncResult {
+  pulled: SyncTicketRef[];
+  updated: SyncTicketRef[];
+  pushedTotal: number | null;
+  pushRetries: number;
+}
+
+function parseSyncRefs(v: unknown): SyncTicketRef[] {
+  if (!Array.isArray(v)) return [];
+  const refs: SyncTicketRef[] = [];
+  for (const item of v) {
+    if (!item || typeof item !== "object") continue;
+    const { id, title } = item as Record<string, unknown>;
+    if (typeof id === "string") refs.push({ id, title: str(title) });
+  }
+  return refs;
+}
+
+const nonNegInt = (v: unknown): number | null => (typeof v === "number" && Number.isInteger(v) && v >= 0 ? v : null);
+
+/**
+ * Parses the JSON `ti sync` or `ti push` prints. Defensive by design: anything that is not a
+ * JSON object gives null, and a missing or mistyped field takes its neutral value, so a
+ * report-only reading can never fail a sync that succeeded.
+ */
+export function parseSyncResult(text: string): SyncResult | null {
+  let raw: unknown;
+  try {
+    raw = JSON.parse(text);
+  } catch {
+    return null;
+  }
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
+  const o = raw as Record<string, unknown>;
+  return {
+    pulled: parseSyncRefs(o.pulled),
+    updated: parseSyncRefs(o.updated),
+    pushedTotal: nonNegInt(o.pushed_total),
+    pushRetries: nonNegInt(o.push_retries) ?? 0,
+  };
+}
+
 /**
  * Summary counters and breakdown maps from `ti stats` (ticket `d449a1`).
  */

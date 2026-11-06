@@ -29,8 +29,8 @@ describe("Command Palette commands with the sidebar never opened", () => {
   });
 
   it.each([
-    ["sync", [["sync"], LIST]],
-    ["push", [["push"], LIST]],
+    ["sync", [["sync", "--json"], LIST]],
+    ["push", [["push", "--json"], LIST]],
     ["importGh", [["import", "gh"], LIST]],
   ] as const)("%s runs the same ti command as the page's message, then reloads", async (command, expected) => {
     const viaCommand = createHarness({ hidden: true, script: script() });

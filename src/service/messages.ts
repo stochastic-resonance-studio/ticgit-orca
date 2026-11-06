@@ -1,3 +1,5 @@
+import type { SyncResult } from "../cli/types";
+
 /** A calm, actionable notification text; the host joins it into one native message. */
 export interface Message {
   title: string;
@@ -105,6 +107,44 @@ export function syncErrorText(label: OperationLabel | undefined, rawMessage: str
  */
 export function successText(label: OperationLabel | undefined): Message | null {
   return label ? operations[label].success : null;
+}
+
+/**
+ * What a labelled operation reports beyond its fixed success text: a replacement `message`, and
+ * `log` text for the TicGit Output channel (which earns the toast an Open Output action).
+ */
+export interface Outcome {
+  message?: Message;
+  log?: string;
+}
+
+const RETRIED = "The remote changed during the push, so TicGit merged and retried.";
+
+/**
+ * The outcome of a sync or push from what `ti ... --json` said (ticket `0352e0`). Info, never a
+ * warning: a retry means the push succeeded. A sync that pulled tickets appends the counts and
+ * logs their titles; a push has nothing pulled to count. Null (unreadable output) or a quiet
+ * result leaves the fixed text. Pure.
+ */
+export function syncOutcome(label: Extract<OperationLabel, "sync" | "push">, result: SyncResult | null): Outcome {
+  if (!result) return {};
+  const base = operations[label].success;
+  const sentences: string[] = [];
+  const lines: string[] = [];
+  // A push has no pull: whatever lists its output carried, only a sync counts them.
+  const pulled = label === "sync" ? result.pulled : [];
+  const updated = label === "sync" ? result.updated : [];
+  if (pulled.length > 0 || updated.length > 0) {
+    sentences.push(`${pulled.length} new, ${updated.length} updated ticket(s).`);
+    for (const [kind, refs] of [["new", pulled], ["updated", updated]] as const) {
+      for (const r of refs) lines.push(`  ${kind.padEnd(7)}  ${r.id.slice(0, 6)}  ${r.title}`);
+    }
+  }
+  if (result.pushRetries > 0) sentences.push(RETRIED);
+  if (sentences.length === 0) return {};
+  const outcome: Outcome = { message: { title: base.title, body: [base.body, ...sentences].join(" ") } };
+  if (lines.length > 0) outcome.log = `ti ${label}: ${sentences[0]}\n${lines.join("\n")}\n`;
+  return outcome;
 }
 
 export const messageText = (m: Message): string => `TicGit: ${m.title}. ${m.body}`;

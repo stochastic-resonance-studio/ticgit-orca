@@ -42,7 +42,7 @@ describe("sync, push and import through the webview bridge", () => {
 
     await h.send({ command: "sync" });
 
-    expect(argvs(h)).toEqual([["sync"], ["list", "--all", "--subissues", "--json"]]);
+    expect(argvs(h)).toEqual([["sync", "--json"], ["list", "--all", "--subissues", "--json"]]);
     expect(h.runner.invocations.every((i) => i.exe === DEFAULT_TI && i.cwd === "/work/repo")).toBe(true);
   });
 
@@ -51,7 +51,7 @@ describe("sync, push and import through the webview bridge", () => {
 
     await h.send({ command: "push" });
 
-    expect(argvs(h)).toEqual([["push"], ["list", "--all", "--subissues", "--json"]]);
+    expect(argvs(h)).toEqual([["push", "--json"], ["list", "--all", "--subissues", "--json"]]);
   });
 
   it("runs `ti import gh`", async () => {
@@ -72,6 +72,97 @@ describe("sync, push and import through the webview bridge", () => {
     await h.send({ command });
 
     expect(h.notifications()).toEqual([{ level: "info", message, buttons: [] }]);
+  });
+
+  describe("reporting what the sync did (ticket 0352e0)", () => {
+    const syncJson = (o: object) => ok(JSON.stringify({ remote: "origin", pulled: [], updated: [], pushed_total: 9, push_retries: 0, ...o }));
+    const withJson = (command: "sync" | "push", reply: Reply) =>
+      createHarness({ script: script({ write: (inv) => (inv.args[0] === command ? reply : ok("")) }) });
+    const ref = (id: string, title: string) => ({ id: `${id}000000-0000-0000-0000-000000000000`, title });
+    const SYNC = "TicGit: Sync complete. Ticket metadata is in sync with the remote.";
+    const PUSH = "TicGit: Push complete. Local ticket changes were pushed to the remote.";
+    const RETRY = "The remote changed during the push, so TicGit merged and retried.";
+
+    it("keeps today's sync text when nothing arrived and nothing was retried", async () => {
+      const h = withJson("sync", syncJson({}));
+
+      await h.send({ command: "sync" });
+
+      expect(h.notifications()).toEqual([{ level: "info", message: SYNC, buttons: [] }]);
+      expect(h.output()).toBe("");
+    });
+
+    it.each([
+      ["new only", { pulled: [ref("aaaaaa", "A")] }, "1 new, 0 updated ticket(s)."],
+      ["updated only", { updated: [ref("bbbbbb", "B"), ref("cccccc", "C")] }, "0 new, 2 updated ticket(s)."],
+      ["both", { pulled: [ref("aaaaaa", "A")], updated: [ref("bbbbbb", "B")] }, "1 new, 1 updated ticket(s)."],
+    ])("appends the counts to the sync toast when %s arrived", async (_why, fields, counts) => {
+      const h = withJson("sync", syncJson(fields));
+
+      await h.send({ command: "sync" });
+
+      expect(h.notifications()).toEqual([{ level: "info", message: `${SYNC} ${counts}`, buttons: ["Open Output"] }]);
+    });
+
+    it("lists the arrived titles in the Output channel, not the toast", async () => {
+      const h = withJson("sync", syncJson({ pulled: [ref("aaaaaa", "Brand new")], updated: [ref("bbbbbb", "Edited elsewhere")] }));
+
+      await h.send({ command: "sync" });
+      h.clickButton(0, "Open Output");
+
+      expect(h.notifications()[0]!.message).not.toContain("Brand new");
+      expect(h.output()).toContain("aaaaaa  Brand new");
+      expect(h.output()).toContain("bbbbbb  Edited elsewhere");
+      expect(h.outputShown()).toBe(1);
+    });
+
+    it("adds the retry sentence to the sync toast, as info with no Output action when nothing arrived", async () => {
+      const h = withJson("sync", syncJson({ push_retries: 2 }));
+
+      await h.send({ command: "sync" });
+
+      expect(h.notifications()).toEqual([{ level: "info", message: `${SYNC} ${RETRY}`, buttons: [] }]);
+    });
+
+    it("puts counts before the retry sentence", async () => {
+      const h = withJson("sync", syncJson({ pulled: [ref("aaaaaa", "A")], push_retries: 1 }));
+
+      await h.send({ command: "sync" });
+
+      expect(h.notifications()[0]!.message).toBe(`${SYNC} 1 new, 0 updated ticket(s). ${RETRY}`);
+    });
+
+    it("gives the push toast only the retry sentence", async () => {
+      const h = withJson("push", syncJson({ push_retries: 3 }));
+
+      await h.send({ command: "push" });
+
+      expect(h.notifications()).toEqual([{ level: "info", message: `${PUSH} ${RETRY}`, buttons: [] }]);
+    });
+
+    it("never counts arrivals on a push, whatever its output carries", async () => {
+      const h = withJson("push", syncJson({ pulled: [ref("aaaaaa", "A")], updated: [ref("bbbbbb", "B")] }));
+
+      await h.send({ command: "push" });
+
+      expect(h.notifications()).toEqual([{ level: "info", message: PUSH, buttons: [] }]);
+    });
+
+    it("leaves the push toast alone when nothing was retried", async () => {
+      const h = withJson("push", syncJson({}));
+
+      await h.send({ command: "push" });
+
+      expect(h.notifications()).toEqual([{ level: "info", message: PUSH, buttons: [] }]);
+    });
+
+    it.each(["sync", "push"] as const)("falls back to the fixed text when %s output is not JSON, and still succeeds", async (command) => {
+      const h = withJson(command, ok("Push: 3 ticket(s) synced.\nDone.\n"));
+
+      await h.send({ command });
+
+      expect(h.notifications()).toEqual([{ level: "info", message: command === "sync" ? SYNC : PUSH, buttons: [] }]);
+    });
   });
 
   it("spawns nothing while untrusted or with no Root", async () => {
@@ -189,7 +280,7 @@ describe("sync, push and import failures through the webview bridge", () => {
     await h.send({ command: "sync" });
     h.clickButton(0, "Open Output");
 
-    expect(h.output()).toContain("ti sync failed (exit 2)");
+    expect(h.output()).toContain("ti sync --json failed (exit 2)");
     expect(h.output()).toContain(stderr);
     expect(h.outputShown()).toBe(1);
   });
@@ -199,7 +290,7 @@ describe("sync, push and import failures through the webview bridge", () => {
 
     await h.send({ command: "sync" });
 
-    expect(argvs(h)).toEqual([["sync"], ["list", "--all", "--subissues", "--json"]]);
+    expect(argvs(h)).toEqual([["sync", "--json"], ["list", "--all", "--subissues", "--json"]]);
     expect(h.notifications().map((n) => n.level)).toEqual(["error"]);
     expect(h.lastState().loading).toBe(false);
   });

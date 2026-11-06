@@ -66,6 +66,7 @@
 - Right-click context menu on list rows and board cards with every ticket action (Open, Change status, Assign, Set priority, Set points, Add sub-issue, Set parent, Add dependency, Remove from parent, Delete ticket), grouped and with icons. The kebab (⋮) now opens the same list. The menu acts on the right-clicked ticket, not on the Selection.
 - Draggable divider between the list and the detail pane in list view. The list is wide (70%) with no Selection and narrow (44%) with one; drag the divider to retune either ratio for the session. Esc clears the Selection and widens the list again (it still closes menus, popovers and overlays first, and does nothing while typing).
 - Clicking the id in a ticket's detail copies the full ticket id to the clipboard. Ids on list rows and board cards still copy on double-click.
+- Sync reports what the pull brought in ("N new, M updated ticket(s)."), with the ticket titles in the TicGit Output channel (Open Output on the toast), and Sync and Push say when the remote changed during the push and TicGit merged and retried. Reads `ti sync --json` / `ti push --json`, so it needs ti 0.4.1 or newer.
 
 ### Fixed
 

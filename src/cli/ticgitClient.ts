@@ -4,7 +4,7 @@ import { join } from "node:path";
 import type { CommandResult, CommandRunner } from "./commandRunner";
 import { TicgitException } from "./ticgitException";
 import { parseSavedViews, type SavedView } from "./savedViews";
-import { parseHistory, parseStats, parseTicketJson, parseTicketList, parseTicketsJson, parseUsers, type HistoryEntry, type Stats, type Ticket } from "./types";
+import { parseHistory, parseStats, parseSyncResult, parseTicketJson, parseTicketList, parseTicketsJson, parseUsers, type HistoryEntry, type Stats, type SyncResult, type Ticket } from "./types";
 
 
 /** The `ti list` dimensions a saved view can round-trip; blank means unset. */
@@ -354,13 +354,17 @@ export class TicgitClient {
     await this.exec(["views", "delete", "--", name]);
   }
 
-  /** Pulls then pushes ticket metadata through the meta remote. */
-  async sync(): Promise<void> {
-    await this.exec(["sync"]);
+  /**
+   * Pulls then pushes ticket metadata through the meta remote. Resolves what it did (ticket `0352e0`),
+   * or null when `ti` printed something unreadable: the sync itself succeeded either way.
+   */
+  async sync(): Promise<SyncResult | null> {
+    return parseSyncResult((await this.exec(["sync", "--json"])).stdout);
   }
 
-  async push(): Promise<void> {
-    await this.exec(["push"]);
+  /** Pushes ticket metadata without pulling; the result has empty `pulled` and `updated` (ticket `0352e0`). */
+  async push(): Promise<SyncResult | null> {
+    return parseSyncResult((await this.exec(["push", "--json"])).stdout);
   }
 
   /** Imports the GitHub issues of the Root's repository as Tickets, through `gh` (ticket `e1d31f`). */

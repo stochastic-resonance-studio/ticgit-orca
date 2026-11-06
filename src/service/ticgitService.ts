@@ -2,7 +2,7 @@ import type { CommandRunner } from "../cli/commandRunner";
 import { TicgitClient } from "../cli/ticgitClient";
 import { TicgitException } from "../cli/ticgitException";
 import type { Ticket } from "../cli/types";
-import { messageText, successText, syncErrorText, writeErrorText, type Message, type OperationLabel } from "./messages";
+import { messageText, successText, syncErrorText, writeErrorText, type Message, type OperationLabel, type Outcome } from "./messages";
 import type { NotificationAction, NotificationLevel, Notifications } from "./notifications";
 import { initialState, reduce, type Action, type TicgitState } from "./state";
 
@@ -128,22 +128,25 @@ export class TicgitService {
    * Runs one write against the active Root, reports the outcome natively, then
    * reloads so the view always shows what `ti` says (on success, on failure and
    * after a partly applied batch). Queued behind any load or write in flight.
-   * `label` names the operation for its success message.
+   * `label` names the operation for its success message; an op may return an Outcome to refine it
+   * (ticket `0352e0`).
    */
-  mutate(label: OperationLabel | undefined, op: (client: TicgitClient) => Promise<void>): Promise<void> {
+  mutate(label: OperationLabel | undefined, op: (client: TicgitClient) => Promise<void | Outcome>): Promise<void> {
     this.inflight = this.inflight.then(async () => {
       const target = await this.target();
       if (target.kind === "restricted" || target.kind === "noRoot") return;
       if (target.kind === "noBinary") return this.report("warning", missingBinary, [this.settingsAction()]);
+      let outcome: Outcome = {};
       try {
-        await op(target.client);
+        outcome = (await op(target.client)) ?? {};
       } catch (e) {
         this.reportFailure(e, label);
         await this.load();
         return;
       }
-      const done = successText(label);
-      if (done) this.report("info", done);
+      const message = outcome.message ?? successText(label);
+      if (outcome.log) this.deps.notifications.log(outcome.log);
+      if (message) this.report("info", message, outcome.log ? [this.outputAction()] : []);
       await this.load();
     });
     return this.inflight;
@@ -151,7 +154,7 @@ export class TicgitService {
 
   private reportFailure(e: unknown, label: OperationLabel | undefined): void {
     if (isSpawnMissing(e)) return this.report("warning", missingBinary, [this.settingsAction()]);
-    const outputAction: NotificationAction = { label: "Open Output", run: () => this.deps.notifications.showOutput() };
+    const outputAction = this.outputAction();
     if (e instanceof TicgitException) {
       const { args, result } = e;
       this.deps.notifications.log(`ti ${args.join(" ")} failed (exit ${result.exitCode})\n${result.stderr || result.stdout}\n`);
@@ -162,6 +165,10 @@ export class TicgitService {
     const text = e instanceof Error ? e.message : String(e);
     this.deps.notifications.log(`${text}\n`);
     this.report("error", { title: "Unexpected error", body: text }, [outputAction]);
+  }
+
+  private outputAction(): NotificationAction {
+    return { label: "Open Output", run: () => this.deps.notifications.showOutput() };
   }
 
   private settingsAction(): NotificationAction {
