@@ -21,7 +21,7 @@
     "type": "git",
     "url": "https://gitlab.com/Scual/ticgit-vscode.git"
   },
-  "packageManager": "pnpm@12.8.1",
+  "packageManager": "pnpm@12.18.0",
   "engines": {
     "vscode": "^1.106.0"
   },
@@ -185,9 +185,12 @@
     "build": "node esbuild.mjs",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
+    "release:tag": "devkit release",
+    "changelog": "devkit changelog",
     "package": "vsce package --no-dependencies --allow-missing-repository -o ticgit-ui.vsix"
   },
   "devDependencies": {
+    "@sr-labs/devkit": "^0.2.1",
     "@types/node": "^26.6.3",
     "@types/vscode": "1.90.0",
     "@vscode/vsce": "^4.0.0",
