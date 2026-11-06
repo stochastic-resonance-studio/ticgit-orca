@@ -2,7 +2,7 @@
   "name": "ticgit-ui",
   "displayName": "TicGit UI",
   "description": "Ticket list, board and detail views for TicGit, the git-native ticket system.",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "publisher": "scual",
   "license": "SEE LICENSE IN LICENSE.txt",
   "icon": "media/icon.png",
