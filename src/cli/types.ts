@@ -136,12 +136,17 @@ export interface HistoryEntry {
   at: string;
 }
 
+/**
+ * `ti` 0.4.1 emits `{action, field, value, by, at}`; older `ti` emitted
+ * `{field, value, operation, email, at}`. Both map onto the one HistoryEntry shape
+ * the webview reads (ticket `cb9074`).
+ */
 function parseHistoryEntry(raw: any): HistoryEntry {
   return {
     field: str(raw?.field),
     value: str(raw?.value),
-    operation: str(raw?.operation),
-    email: str(raw?.email),
+    operation: str(raw?.action ?? raw?.operation),
+    email: str(raw?.by ?? raw?.email),
     at: str(raw?.at),
   };
 }

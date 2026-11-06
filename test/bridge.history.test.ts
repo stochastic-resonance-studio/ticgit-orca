@@ -6,19 +6,20 @@ import { parseInbound } from "../src/host/inbound";
 import { createHarness, DEFAULT_TI } from "./support/harness";
 import { fail, ok, type Invocation, type Reply } from "./support/fakeCommandRunner";
 
+// The `ti history --json` shape since ticgit 64dfdc7: {action, field, value, by, at} (ticket `cb9074`).
 const sampleHistoryJson = JSON.stringify([
   {
+    action: "commented",
     field: "comments",
     value: "(comment added)",
-    operation: "push",
-    email: "a@b.c",
+    by: "a@b.c",
     at: "2026-10-01T09:27:25Z",
   },
   {
+    action: "set",
     field: "state",
     value: "new",
-    operation: "set",
-    email: "a@b.c",
+    by: "a@b.c",
     at: "2026-10-01T09:27:24Z",
   },
 ]);
@@ -52,7 +53,7 @@ describe("parseHistory", () => {
       {
         field: "comments",
         value: "(comment added)",
-        operation: "push",
+        operation: "commented",
         email: "a@b.c",
         at: "2026-10-01T09:27:25Z",
       },
@@ -66,10 +67,19 @@ describe("parseHistory", () => {
     ]);
   });
 
+  it("still reads the older {operation, email} shape", () => {
+    const raw = JSON.stringify([
+      { field: "state", value: "new", operation: "set", email: "a@b.c", at: "2026-10-01T09:27:24Z" },
+    ]);
+    expect(parseHistory(raw)).toEqual([
+      { field: "state", value: "new", operation: "set", email: "a@b.c", at: "2026-10-01T09:27:24Z" },
+    ]);
+  });
+
   it("converts null and missing fields into empty strings", () => {
     const raw = JSON.stringify([
       {},
-      { field: null, value: null, operation: null, email: null, at: null },
+      { field: null, value: null, action: null, by: null, at: null },
     ]);
     const entries = parseHistory(raw);
     expect(entries).toEqual([
@@ -106,7 +116,7 @@ describe("TicgitClient.history", () => {
     expect(entries[0]).toEqual({
       field: "comments",
       value: "(comment added)",
-      operation: "push",
+      operation: "commented",
       email: "a@b.c",
       at: "2026-10-01T09:27:25Z",
     });
@@ -218,7 +228,7 @@ describe("history message through the webview bridge", () => {
           {
             field: "comments",
             value: "(comment added)",
-            operation: "push",
+            operation: "commented",
             email: "a@b.c",
             at: "2026-10-01T09:27:25Z",
           },

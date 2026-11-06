@@ -15,6 +15,7 @@
 
 ### Fixed
 
+- A ticket's History in the detail drawer shows who made each change and what kind of change it was again. `ti` 0.4.x changed the JSON `ti history` prints; the extension reads both the new and the old shape.
 - A background refresh no longer makes a ticket's detail jump to the top or blank an unsent comment, code or custom-field text. Actions that redraw the detail (such as loading history) keep scroll position and unsent text, relation chips still refresh when a linked ticket changes, and the board's detail overlay no longer takes focus on refresh.
 
 ## [0.1.0]
