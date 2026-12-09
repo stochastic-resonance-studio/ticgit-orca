@@ -1,4 +1,4 @@
-# Ticket `935aea`: test, then package an installable VSIX on every push.
+# Test on every push, and check media/panel.html was regenerated from ticgit.body.html.
 image: node:22
 
 default:
@@ -13,26 +13,9 @@ before_script:
   - corepack enable
   - pnpm config set store-dir .pnpm-store
 
-stages:
-  - test
-  - package
-
 test:
-  stage: test
   script:
     - pnpm install --frozen-lockfile
-    - pnpm typecheck
+    # No typecheck here: it needs .orca/types, which only the Orca CLI writes (`pnpm types`).
     - pnpm test
-
-vsix:
-  stage: package
-  needs: [test]
-  script:
-    - pnpm install --frozen-lockfile
-    - pnpm build
-    - pnpm package
-  artifacts:
-    name: ticgit-ui-vsix
-    paths:
-      - ticgit-ui.vsix
-    expire_in: 30 days
+    - pnpm build && git diff --exit-code media/panel.html

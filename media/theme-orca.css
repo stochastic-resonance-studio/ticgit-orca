@@ -1,0 +1,51 @@
+/*
+ * Maps the front end's token block onto Orca's --orca-* frame variables. Orca rewrites those
+ * variables (and the `light`/`dark` class on <html>) in place when the theme changes, so the
+ * page follows live with no host work or reload.
+ */
+:root {
+  --ground: var(--orca-background);
+  --panel: color-mix(in srgb, var(--ground), var(--fg) 3%);
+  --panel-2: color-mix(in srgb, var(--ground), var(--fg) 6%);
+  --border: var(--orca-border, color-mix(in srgb, var(--fg), transparent 85%));
+  --border-strong: color-mix(in srgb, var(--border), var(--fg) 18%);
+  --fg: var(--orca-foreground);
+  --muted: var(--orca-muted-foreground);
+  --faint: color-mix(in srgb, var(--muted), var(--ground) 15%);
+  --accent: var(--orca-ring);
+  --sel: color-mix(in srgb, var(--accent) 20%, transparent);
+  --accent-weak: color-mix(in srgb, var(--accent) 16%, transparent);
+  --chip-bg: color-mix(in srgb, var(--fg) 8%, transparent);
+  --danger: var(--orca-destructive, #e05252);
+  --ui: var(--orca-font-sans, system-ui, sans-serif);
+  --mono: var(--orca-font-mono, ui-monospace, monospace);
+}
+
+/* Semantic State palette: fixed hues, variant per theme kind. Light is the base. */
+:root {
+  --s-new:#5a6472; --s-prog:#b7791f; --s-block:#d1383d; --s-review:#7c4ddb; --s-done:#2f8f5b; --s-wont:#8b8e95;
+}
+html.dark {
+  --s-new:#8b93a1; --s-prog:#e3a008; --s-block:#e5484d; --s-review:#a583f0; --s-done:#3fa66a; --s-wont:#6f737a;
+}
+
+/* Filled controls use the theme's primary colours so their text stays legible. */
+.tbtn.primary, .seg button.on {
+  background: var(--orca-primary);
+  color: var(--orca-primary-foreground);
+  border-color: var(--orca-primary);
+}
+.tbtn.primary:hover { color: var(--orca-primary-foreground); }
+body { font-size: 13px; background: var(--ground); color: var(--fg); margin: 0; }
+
+/* The confirm dialog of media/orca-bridge.js: Orca frames have no native modal. */
+.orca-confirm-backdrop {
+  position: fixed; inset: 0; z-index: 10000; display: flex; align-items: center; justify-content: center;
+  background: color-mix(in srgb, var(--orca-background) 40%, transparent);
+}
+.orca-confirm {
+  max-width: 340px; margin: 12px; padding: 14px; border-radius: var(--orca-radius, 6px);
+  background: var(--orca-popover); color: var(--orca-popover-foreground); border: 1px solid var(--border-strong);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 0.25); white-space: pre-wrap;
+}
+.orca-confirm .orca-confirm-actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 12px; }

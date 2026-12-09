@@ -117,9 +117,11 @@ describe("live-applied UI settings (ticket c07bc3)", () => {
     expect(h.configMessages()).toEqual([DEFAULTS]);
   });
 
-  it("declares every setting in package.json with the same default the page gets", async () => {
-    const pkg = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8"));
-    const declared = pkg.contributes.configuration.properties;
+  it("declares every setting in orca-plugin.json with the same default the page gets", async () => {
+    const manifest = JSON.parse(readFileSync(new URL("../orca-plugin.json", import.meta.url), "utf8"));
+    const declared = Object.fromEntries(
+      manifest.contributes.settings.map((s: { key: string }) => [`ticgit.${s.key}`, s]),
+    );
     const h = createHarness({ script });
     await h.send({ command: "ready" });
     const sent = h.configMessages()[0];

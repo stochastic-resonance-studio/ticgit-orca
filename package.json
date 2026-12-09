@@ -1,11 +1,9 @@
 {
-  "name": "ticgit-ui",
-  "displayName": "TicGit UI",
+  "name": "ticgit-orca",
+  "displayName": "TicGit UI for Orca",
   "description": "Ticket list, board and detail views for TicGit, the git-native ticket system.",
-  "version": "0.2.0",
-  "publisher": "scual",
+  "version": "0.1.0",
   "license": "SEE LICENSE IN LICENSE.txt",
-  "icon": "media/icon.png",
   "keywords": [
     "ticgit",
     "tickets",
@@ -13,189 +11,21 @@
     "kanban",
     "git"
   ],
-  "homepage": "https://gitlab.com/Scual/ticgit-vscode",
-  "bugs": {
-    "url": "https://gitlab.com/Scual/ticgit-vscode/issues"
-  },
-  "repository": {
-    "type": "git",
-    "url": "https://gitlab.com/Scual/ticgit-vscode.git"
-  },
   "packageManager": "pnpm@12.18.0",
-  "engines": {
-    "vscode": "^1.106.0"
-  },
-  "categories": [
-    "Other"
-  ],
-  "extensionDependencies": [
-    "vscode.git"
-  ],
-  "activationEvents": [
-    "onStartupFinished"
-  ],
-  "extensionKind": [
-    "workspace"
-  ],
-  "main": "./dist/extension.js",
-  "capabilities": {
-    "untrustedWorkspaces": {
-      "supported": "limited",
-      "description": "TicGit runs `ti` in your repositories, so it does nothing until you trust this workspace."
-    }
-  },
-  "contributes": {
-    "configuration": {
-      "title": "TicGit UI",
-      "properties": {
-        "ticgit.binaryPath": {
-          "type": "string",
-          "default": "",
-          "scope": "machine",
-          "markdownDescription": "Path to the `ti` executable. Leave empty to find `ti` on your `PATH` or in common install locations such as `~/.cargo/bin`. Can only be set in user settings, never by a workspace."
-        },
-        "ticgit.watchGitMeta": {
-          "type": "boolean",
-          "default": true,
-          "description": "Watch git-meta: refresh the ticket view automatically when ticket data in the repository changes (for example `ti` run in a terminal, or a pull). Turn off to avoid file-watcher load on huge repositories; the view still refreshes when it regains focus. Applies immediately."
-        },
-        "ticgit.defaultView": {
-          "type": "string",
-          "enum": [
-            "list",
-            "board"
-          ],
-          "enumDescriptions": [
-            "Open the ticket list.",
-            "Open the kanban board."
-          ],
-          "default": "list",
-          "markdownDescription": "Whether the TicGit view shows the ticket list or the kanban board. Applies immediately to open views."
-        },
-        "ticgit.defaultListTree": {
-          "type": "boolean",
-          "default": true,
-          "description": "Show the ticket list as a folding sub-issue tree (otherwise flat). Applies immediately to open views."
-        },
-        "ticgit.defaultGroupByEpic": {
-          "type": "boolean",
-          "default": false,
-          "description": "Group the kanban board by epic, as swimlanes per parent ticket. Applies immediately to open views."
-        },
-        "ticgit.blockedDragPolicy": {
-          "type": "string",
-          "enum": [
-            "WARN",
-            "ALLOW",
-            "BLOCK"
-          ],
-          "enumDescriptions": [
-            "Ask for confirmation, then move the card.",
-            "Move the card without asking.",
-            "Refuse to move the card."
-          ],
-          "default": "WARN",
-          "markdownDescription": "What happens when you move a blocked ticket (one with an open dependency) on the board."
-        },
-        "ticgit.showRelationshipBadges": {
-          "type": "boolean",
-          "default": true,
-          "description": "Show sub-issue progress and blocked badges on list rows and board cards."
-        }
-      }
-    },
-    "viewsContainers": {
-      "secondarySidebar": [
-        {
-          "id": "ticgit",
-          "title": "TicGit",
-          "icon": "media/ticgit.svg"
-        }
-      ]
-    },
-    "views": {
-      "ticgit": [
-        {
-          "type": "webview",
-          "id": "ticgit.view",
-          "name": "Tickets"
-        }
-      ]
-    },
-    "commands": [
-      {
-        "command": "ticgit.refresh",
-        "title": "Refresh",
-        "category": "TicGit",
-        "icon": "$(refresh)"
-      },
-      {
-        "command": "ticgit.sync",
-        "title": "Sync",
-        "category": "TicGit"
-      },
-      {
-        "command": "ticgit.push",
-        "title": "Push",
-        "category": "TicGit"
-      },
-      {
-        "command": "ticgit.importGh",
-        "title": "Import from GitHub",
-        "category": "TicGit"
-      },
-      {
-        "command": "ticgit.newTicket",
-        "title": "New Ticket",
-        "category": "TicGit",
-        "icon": "$(add)"
-      },
-      {
-        "command": "ticgit.nextTicket",
-        "title": "Next Ticket",
-        "category": "TicGit"
-      },
-      {
-        "command": "ticgit.openInEditor",
-        "title": "Open in Editor",
-        "category": "TicGit"
-      },
-      {
-        "command": "ticgit.reloadView",
-        "title": "Reload View",
-        "category": "TicGit"
-      }
-    ],
-    "menus": {
-      "view/title": [
-        {
-          "command": "ticgit.refresh",
-          "when": "view == ticgit.view",
-          "group": "navigation@1"
-        },
-        {
-          "command": "ticgit.newTicket",
-          "when": "view == ticgit.view",
-          "group": "navigation@2"
-        }
-      ]
-    }
-  },
   "scripts": {
-    "build": "node esbuild.mjs",
+    "build": "node scripts/build-panel.mjs",
+    "types": "orca plugin types .",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
+    "validate": "orca plugin validate . --json",
     "release:tag": "devkit release",
-    "changelog": "devkit changelog",
-    "package": "vsce package --no-dependencies --allow-missing-repository -o ticgit-ui.vsix"
+    "changelog": "devkit changelog"
   },
   "devDependencies": {
     "@sr-labs/devkit": "^0.2.1",
     "@types/node": "^26.6.3",
-    "@types/vscode": "1.90.0",
-    "@vscode/vsce": "^4.0.0",
-    "esbuild": "^0.28.2",
     "typescript": "^7.0.2",
     "vitest": "^5.0.2"
-  }
+  },
+  "private": true
 }

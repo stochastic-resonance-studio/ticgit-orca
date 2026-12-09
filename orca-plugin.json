@@ -1,0 +1,104 @@
+{
+  "manifestVersion": 2,
+  "id": "ticgit-ui",
+  "name": "TicGit UI",
+  "version": "0.1.0",
+  "description": "Ticket list, board and detail views for TicGit, the git-native ticket system.",
+  "icon": "media/icon.png",
+  "engines": {
+    "orca": ">=1.4.291"
+  },
+  "execution": "trusted-worker",
+  "pluginApi": 1,
+  "main": "src/orca/worker.ts",
+  "contributes": {
+    "panels": [
+      {
+        "id": "ticgit",
+        "title": "TicGit",
+        "icon": "flag",
+        "entry": "media/panel.html",
+        "ui": "html",
+        "whenHidden": "keep"
+      }
+    ],
+    "commands": [
+      { "id": "ticgit.refresh", "title": "TicGit: Refresh" },
+      { "id": "ticgit.sync", "title": "TicGit: Sync" },
+      { "id": "ticgit.push", "title": "TicGit: Push" },
+      { "id": "ticgit.importGh", "title": "TicGit: Import GitHub Issues" },
+      { "id": "ticgit.newTicket", "title": "TicGit: New Ticket" },
+      { "id": "ticgit.nextTicket", "title": "TicGit: Next Ticket" },
+      { "id": "ticgit.reloadView", "title": "TicGit: Reload View" }
+    ],
+    "statusBarItems": [
+      {
+        "id": "ticgit",
+        "icon": "flag",
+        "tooltip": "TicGit: refresh tickets",
+        "command": "ticgit.refresh"
+      }
+    ],
+    "events": [{ "on": "workspace.changed" }],
+    "settings": [
+      {
+        "key": "binaryPath",
+        "title": "Path to ti",
+        "description": "Path to the `ti` executable. Leave empty to find `ti` on PATH or in common install locations such as ~/.cargo/bin.",
+        "type": "string",
+        "default": "",
+        "placeholder": "~/.cargo/bin/ti"
+      },
+      {
+        "key": "watchGitMeta",
+        "title": "Watch git-meta",
+        "description": "Refresh the ticket view when ticket data in the repository changes (ti run in a terminal, a pull). Turn off on huge repositories; the view still refreshes when it regains focus.",
+        "type": "boolean",
+        "default": true
+      },
+      {
+        "key": "defaultView",
+        "title": "Default view",
+        "type": "string",
+        "default": "list",
+        "enum": ["list", "board"],
+        "enumLabels": ["Ticket list", "Kanban board"]
+      },
+      {
+        "key": "defaultListTree",
+        "title": "List as sub-issue tree",
+        "description": "Show the ticket list as a folding sub-issue tree (otherwise flat).",
+        "type": "boolean",
+        "default": true
+      },
+      {
+        "key": "defaultGroupByEpic",
+        "title": "Group board by epic",
+        "description": "Group the kanban board by epic, as swimlanes per parent ticket.",
+        "type": "boolean",
+        "default": false
+      },
+      {
+        "key": "blockedDragPolicy",
+        "title": "Moving a blocked ticket",
+        "description": "What happens when you move a ticket with an open dependency on the board.",
+        "type": "string",
+        "default": "WARN",
+        "enum": ["WARN", "ALLOW", "BLOCK"],
+        "enumLabels": ["Ask first", "Move without asking", "Refuse"]
+      },
+      {
+        "key": "showRelationshipBadges",
+        "title": "Relationship badges",
+        "description": "Show sub-issue progress and blocked badges on list rows and board cards.",
+        "type": "boolean",
+        "default": true
+      }
+    ]
+  },
+  "capabilities": [
+    { "kind": "workspace:read" },
+    { "kind": "notifications:show" },
+    { "kind": "settings:own" }
+  ]
+}

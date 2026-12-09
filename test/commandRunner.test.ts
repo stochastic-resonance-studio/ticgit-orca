@@ -1,3 +1,4 @@
+import { realpathSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { describe, expect, it } from "vitest";
 import { RealCommandRunner } from "../src/cli/commandRunner";
@@ -12,7 +13,7 @@ describe("RealCommandRunner", () => {
 
   it("runs in the given working directory", async () => {
     const res = await runner.run(process.execPath, ["-e", "console.log(process.cwd())"], tmpdir());
-    expect(res.stdout.trim()).toBe(tmpdir());
+    expect(res.stdout.trim()).toBe(realpathSync(tmpdir())); // macOS: /var is a symlink to /private/var
   });
 
   it("rejects with ENOENT when the binary does not exist", async () => {

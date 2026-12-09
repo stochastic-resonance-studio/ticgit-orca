@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { createHarness } from "./support/harness";
+import { COMMANDS } from "../src/orca/worker";
 import { fail, ok } from "./support/fakeCommandRunner";
 import type { Invocation, Reply } from "./support/fakeCommandRunner";
 
@@ -198,26 +199,15 @@ describe("Reload View", () => {
 });
 
 describe("manifest", () => {
-  const pkg = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8"));
+  const manifest = JSON.parse(readFileSync(new URL("../orca-plugin.json", import.meta.url), "utf8"));
 
   it("contributes no default keybindings", () => {
-    expect(pkg.contributes.keybindings).toBeUndefined();
+    expect(manifest.contributes.keybindings).toBeUndefined();
   });
 
-  it("puts every palette command in the manifest and Refresh and New in the view title", () => {
-    const ids = pkg.contributes.commands.map((c: { command: string }) => c.command);
-    expect(ids).toEqual([
-      "ticgit.refresh",
-      "ticgit.sync",
-      "ticgit.push",
-      "ticgit.importGh",
-      "ticgit.newTicket",
-      "ticgit.nextTicket",
-      "ticgit.openInEditor",
-      "ticgit.reloadView",
-    ]);
-    const title = pkg.contributes.menus["view/title"];
-    expect(title.map((m: { command: string }) => m.command)).toEqual(["ticgit.refresh", "ticgit.newTicket"]);
-    expect(title.every((m: { when: string }) => m.when === "view == ticgit.view")).toBe(true);
+  it("declares exactly the palette commands the worker registers, and the status bar runs one", () => {
+    const ids = manifest.contributes.commands.map((c: { id: string }) => c.id);
+    expect(ids).toEqual(Object.keys(COMMANDS));
+    expect(ids).toContain(manifest.contributes.statusBarItems[0].command);
   });
 });

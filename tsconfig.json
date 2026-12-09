@@ -3,13 +3,30 @@
     "target": "ES2022",
     "module": "ES2022",
     "moduleResolution": "Bundler",
-    "lib": ["ES2022"],
+    "lib": [
+      "ES2022"
+    ],
     "strict": true,
     "noUncheckedIndexedAccess": true,
     "noEmit": true,
     "esModuleInterop": true,
     "skipLibCheck": true,
-    "types": ["node"]
+    "types": [
+      "node",
+      "orca",
+      "orca-host",
+      "orca-services",
+      "orca-worker",
+      "orca-testing"
+    ],
+    "typeRoots": [
+      "./.orca/types",
+      "./node_modules/@types"
+    ]
   },
-  "include": ["src", "test", "*.mjs"]
+  "include": [
+    "src",
+    "test",
+    "scripts"
+  ]
 }
