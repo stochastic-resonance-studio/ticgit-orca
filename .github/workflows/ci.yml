@@ -13,6 +13,8 @@ jobs:
       - uses: actions/setup-node@v5
         with:
           node-version: 22
+          # v5 caches the packageManager's store by default, which needs pnpm before corepack installs it.
+          package-manager-cache: false
       - run: corepack enable
       - run: pnpm install --frozen-lockfile
       # No typecheck here: it needs .orca/types, which only the Orca CLI writes (`pnpm types`).
