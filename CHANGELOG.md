@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.3.0 - 2026-12-15
+
+### Features
+
+- port TicGit UI from VS Code to an Orca plugin
+
 ## v0.2.0 - 2026-11-06
 
 ### Features
