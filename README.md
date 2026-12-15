@@ -1,6 +1,24 @@
 # TicGit UI for Orca
 
-An [Orca](https://github.com/stablyai/orca) plugin for TicGit, the git-native ticket system: ticket list, kanban board, detail drawer, filters, sub-issue tree, dependencies, saved views, sync. The `ti` CLI stays the single source of truth; the plugin never reads or writes ticket storage itself.
+An [Orca](https://github.com/stablyai/orca) plugin for [TicGit](https://github.com/schacon/ticgit), the git-native ticket system: ticket list, kanban board, detail drawer, filters, sub-issue tree, dependencies, saved views, sync. The `ti` CLI stays the single source of truth; the plugin never reads or writes ticket storage itself.
+
+This is an unofficial, independent GUI client. It is not affiliated with or endorsed by the TicGit project or its authors.
+
+## Install
+
+In Orca, open **Settings → Plugins**, search for **TicGit UI** and install it. From a terminal:
+
+```sh
+orca plugin install stochastic-resonance-studio/ticgit-orca
+```
+
+The plugin runs a Node worker that starts `ti`, so Orca asks you to approve it once, listing what it is granted: read your workspaces, show notifications, own its settings. You need the `ti` CLI installed (see [Requirements](#requirements)).
+
+## Free, private, no tracking
+
+The plugin is free, with no paid features. It collects no analytics or telemetry and makes no network requests of its own; the only network access comes from the `ti` and `gh` commands you ask it to run (Sync, Push, Import from GitHub), using your own Git and GitHub credentials. See [`LICENSE.txt`](LICENSE.txt) for the licence terms.
+
+## Origin
 
 It is a port of Scual's VS Code extension ([gitlab.com/Scual/ticgit-vscode](https://gitlab.com/Scual/ticgit-vscode), the `upstream` remote), which ports the JetBrains "TicGit UI" plugin. Everything in `src/cli`, `src/service`, `src/host`, `media/ticgit.*` and `test/` is upstream code, unchanged apart from the manifest tests (now on `orca-plugin.json`); only the Orca adapter is new.
 

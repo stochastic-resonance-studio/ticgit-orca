@@ -1,0 +1,20 @@
+# Test on every push, and check media/panel.html was regenerated from ticgit.body.html.
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: corepack enable
+      - run: pnpm install --frozen-lockfile
+      # No typecheck here: it needs .orca/types, which only the Orca CLI writes (`pnpm types`).
+      - run: pnpm test
+      - run: pnpm build && git diff --exit-code media/panel.html
