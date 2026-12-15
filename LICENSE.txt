@@ -1,45 +1,21 @@
-TicGit UI — End User License Agreement
+MIT License
 
-Copyright (c) 2026 Carlo Cifarelli. All rights reserved.
+Copyright (c) 2026 Stochastic Resonance Studio
 
-1. License Grant
-   You are granted a non-exclusive, non-transferable, royalty-free license
-   to install and use this extension ("Software") on any number of machines,
-   for personal or commercial purposes, free of charge.
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
 
-2. Restrictions
-   You may NOT:
-     a) redistribute, sublicense, rent, lease, or sell the Software;
-     b) modify, adapt, translate, or create derivative works;
-     c) reverse engineer, decompile, or disassemble the Software,
-        except to the extent such restriction is prohibited by law;
-     d) remove or alter any copyright, trademark, or attribution notices.
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
 
-3. Ownership
-   The Software is licensed, not sold. All right, title, and interest in
-   and to the Software, including all intellectual property rights,
-   remain with Carlo Cifarelli. TicGit and the "ti" CLI are the property of
-   their respective authors; this Software is an independent GUI client and
-   is not affiliated with or endorsed by them.
-
-4. No Warranty
-   THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
-   EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
-   MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE, AND NONINFRINGEMENT.
-
-5. Limitation of Liability
-   IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR ANY CLAIM, DAMAGES, OR
-   OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT, OR OTHERWISE,
-   ARISING FROM, OUT OF, OR IN CONNECTION WITH THE SOFTWARE OR THE USE
-   OR OTHER DEALINGS IN THE SOFTWARE.
-
-6. Termination
-   This license terminates automatically if you fail to comply with any
-   of its terms. Upon termination, you must cease all use and destroy
-   all copies of the Software.
-
-7. Governing Law
-   This agreement is governed by the laws of Italy, without regard to
-   its conflict-of-law provisions.
-
-Contact: carlo.cifarelli@gmail.com
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.

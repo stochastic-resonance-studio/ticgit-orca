@@ -16,7 +16,7 @@ The plugin runs a Node worker that starts `ti`, so Orca asks you to approve it o
 
 ## Free, private, no tracking
 
-The plugin is free, with no paid features. It collects no analytics or telemetry and makes no network requests of its own; the only network access comes from the `ti` and `gh` commands you ask it to run (Sync, Push, Import from GitHub), using your own Git and GitHub credentials. See [`LICENSE.txt`](LICENSE.txt) for the licence terms.
+The plugin is free, with no paid features. It collects no analytics or telemetry and makes no network requests of its own; the only network access comes from the `ti` and `gh` commands you ask it to run (Sync, Push, Import from GitHub), using your own Git and GitHub credentials. Released under the [MIT License](LICENSE.txt).
 
 ## Origin
 
