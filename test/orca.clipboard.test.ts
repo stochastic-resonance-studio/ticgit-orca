@@ -3,7 +3,7 @@ import { chmodSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { writeClipboard } from "../src/orca/clipboard";
+import { clipboardEnv, writeClipboard } from "../src/orca/clipboard";
 
 function fakeTool(body: string) {
   const dir = mkdtempSync(join(tmpdir(), "clip-"));
@@ -32,5 +32,23 @@ describe("writeClipboard", () => {
 
   it("rejects when every tool fails", async () => {
     await expect(writeClipboard("x", [{ exe: "/bin/false", args: [] }])).rejects.toThrow();
+  });
+
+  it("reaches the compositor from the plugin host's env, which has no WAYLAND_DISPLAY (wl-copy)", async () => {
+    // The fake only works, like wl-copy, when it is told which Wayland socket to use.
+    const t = fakeTool(`[ "$WAYLAND_DISPLAY" = wayland-1 ] || exit 1; cat > "$0.out"`);
+    const hostEnv = { XDG_RUNTIME_DIR: "/run/user/1000", PATH: process.env.PATH };
+    const env = clipboardEnv(hostEnv, () => ["bus", "wayland-1", "wayland-1.lock", "wayland-0.lock"]);
+    await writeClipboard("hi", [{ exe: t.exe, args: [] }], env);
+    expect(readFileSync(`${t.exe}.out`, "utf8")).toBe("hi");
+    await expect(writeClipboard("hi", [{ exe: t.exe, args: [] }], hostEnv)).rejects.toThrow("exited with 1");
+  });
+
+  it("clipboardEnv keeps an existing WAYLAND_DISPLAY and picks the lowest socket otherwise", () => {
+    const sockets = () => ["wayland-10", "wayland-2", "wayland-2.lock"];
+    expect(clipboardEnv({ WAYLAND_DISPLAY: "wayland-7", XDG_RUNTIME_DIR: "/x" }, sockets).WAYLAND_DISPLAY).toBe("wayland-7");
+    expect(clipboardEnv({ XDG_RUNTIME_DIR: "/x" }, sockets).WAYLAND_DISPLAY).toBe("wayland-2");
+    expect(clipboardEnv({ XDG_RUNTIME_DIR: "/x" }, () => ["bus"]).WAYLAND_DISPLAY).toBeUndefined();
+    expect(clipboardEnv({ XDG_RUNTIME_DIR: "/x" }, () => { throw new Error("ENOENT"); }).WAYLAND_DISPLAY).toBeUndefined();
   });
 });

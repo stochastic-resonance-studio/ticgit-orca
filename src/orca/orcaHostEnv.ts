@@ -110,7 +110,13 @@ export async function createOrcaHostEnv(orca: OrcaWorkerApi, panel: ReturnType<t
     watchGitDir,
     initialized: isInitialized,
     system: createSystemProbe(),
-    clipboard: { writeText: writeClipboard },
+    clipboard: {
+      writeText: (text) =>
+        writeClipboard(text).catch((e) => {
+          orca.log(`clipboard: ${e instanceof Error ? e.message : String(e)}`);
+          throw e;
+        }),
+    },
   };
 }
 

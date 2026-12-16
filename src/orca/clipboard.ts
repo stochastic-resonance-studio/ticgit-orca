@@ -1,4 +1,5 @@
 import { spawn } from "node:child_process";
+import { readdirSync } from "node:fs";
 
 /** One way of putting text on the system clipboard: an executable that reads it from stdin. */
 export type ClipboardCommand = { exe: string; args: string[] };
@@ -13,12 +14,34 @@ export function clipboardCommands(platform: NodeJS.Platform = process.platform):
   ];
 }
 
-function run({ exe, args }: ClipboardCommand, text: string): Promise<void> {
+/**
+ * Orca's plugin host starts without `WAYLAND_DISPLAY` (and `DISPLAY`) even in a Wayland session, so
+ * `wl-copy` looks for the default `wayland-0` socket and cannot reach the compositor. When the variable
+ * is missing, point it at the session's socket in the runtime dir, as a login shell would have it.
+ */
+export function clipboardEnv(
+  env: NodeJS.ProcessEnv = process.env,
+  list: (dir: string) => string[] = (dir) => readdirSync(dir),
+): NodeJS.ProcessEnv {
+  if (env.WAYLAND_DISPLAY) return env;
+  const dir = env.XDG_RUNTIME_DIR || (process.getuid ? `/run/user/${process.getuid()}` : "");
+  if (!dir) return env;
+  try {
+    const socket = list(dir)
+      .filter((name) => /^wayland-\d+$/.test(name))
+      .sort((a, b) => a.localeCompare(b, undefined, { numeric: true }))[0];
+    return socket ? { ...env, XDG_RUNTIME_DIR: dir, WAYLAND_DISPLAY: socket } : env;
+  } catch {
+    return env; // no runtime dir: leave the environment as it is
+  }
+}
+
+function run({ exe, args }: ClipboardCommand, text: string, env: NodeJS.ProcessEnv): Promise<void> {
   return new Promise((resolve, reject) => {
     // stdout/stderr are not piped: wl-copy, xclip and xsel fork a child that keeps serving the
     // selection and inherits any pipe, so a piped `execFile` never saw the command finish and the
     // page never got its 'copied' ack.
-    const child = spawn(exe, args, { stdio: ["pipe", "ignore", "ignore"] });
+    const child = spawn(exe, args, { stdio: ["pipe", "ignore", "ignore"], env });
     child.once("error", reject);
     child.once("close", (code) => (code === 0 ? resolve() : reject(new Error(`${exe} exited with ${code}`))));
     child.stdin.once("error", reject);
@@ -26,15 +49,19 @@ function run({ exe, args }: ClipboardCommand, text: string): Promise<void> {
   });
 }
 
-/** Tries each command in turn; rejects with the last failure when none took the text. */
-export async function writeClipboard(text: string, commands: ClipboardCommand[] = clipboardCommands()): Promise<void> {
-  let last: unknown = new Error("no clipboard command");
+/** Tries each command in turn; rejects naming every failure when none took the text. */
+export async function writeClipboard(
+  text: string,
+  commands: ClipboardCommand[] = clipboardCommands(),
+  env: NodeJS.ProcessEnv = clipboardEnv(),
+): Promise<void> {
+  const failures: string[] = [];
   for (const command of commands) {
     try {
-      return await run(command, text);
+      return await run(command, text, env);
     } catch (e) {
-      last = e;
+      failures.push(e instanceof Error ? e.message : String(e));
     }
   }
-  throw last;
+  throw new Error(`no clipboard command worked: ${failures.join("; ")}`);
 }
