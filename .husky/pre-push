@@ -1,0 +1,13 @@
+#!/usr/bin/env sh
+
+# >>> ti hook >>>
+# Managed by `ti hook install`; remove with `ti hook uninstall`.
+if ! command -v ti >/dev/null 2>&1 && [ -x "$HOME/.cargo/bin/ti" ]; then
+  PATH="$HOME/.cargo/bin:$PATH"
+fi
+if command -v ti >/dev/null 2>&1; then
+  ti hook run pre-push "$@" || exit 1
+elif [ -f .git-meta ]; then
+  echo "ti: not found, skipping ticket sync" >&2
+fi
+# <<< ti hook <<<
