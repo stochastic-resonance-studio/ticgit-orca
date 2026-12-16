@@ -12,8 +12,13 @@ export const REFRESH_DEBOUNCE_MS = 400;
  * 0.3.1 in a temp repo: a local write (`new`, `comment`, `state`, `tag`) changes only `git-meta.sqlite`;
  * `push` and `sync` also move `refs/meta/**`; `packed-refs` is where those refs land after a gc. A bare `*`
  * would also match `index`, `HEAD` and `*.lock`, so routine git activity would trigger `ti list` reloads.
+ *
+ * Not `git-meta.sqlite-wal` and `-shm`: in WAL mode every `ti` command, reads included, creates and
+ * deletes them. The reload's own `ti list` then fired the watcher, which reloaded again, so the view
+ * refreshed in a loop and flooded the panel with posts (Orca drops them past 200 per 10 s). A write
+ * still shows as a change to `git-meta.sqlite` itself, when the WAL is checkpointed on close.
  */
-export const GIT_META_WATCH_GLOB = "{git-meta.sqlite*,refs/meta/**,packed-refs}";
+export const GIT_META_WATCH_GLOB = "{git-meta.sqlite,refs/meta/**,packed-refs}";
 
 export interface GitMetaWatchDeps {
   runner: CommandRunner;

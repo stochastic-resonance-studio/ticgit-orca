@@ -115,7 +115,7 @@ describe("live refresh watcher (ticket e05235)", () => {
 
       await h.send({ command: "ready" });
 
-      expect(h.watchers.patterns()).toEqual(["{git-meta.sqlite*,refs/meta/**,packed-refs}"]);
+      expect(h.watchers.patterns()).toEqual(["{git-meta.sqlite,refs/meta/**,packed-refs}"]);
     });
 
     it("uses the same narrow pattern for a worktree's common dir and a submodule's git dir", async () => {
@@ -129,7 +129,7 @@ describe("live refresh watcher (ticket e05235)", () => {
       await h.send({ command: "ready" });
 
       expect(h.watchers.created()).toEqual(["/work/main/.git", "/work/super/.git/modules/sub"]);
-      expect(new Set(h.watchers.patterns())).toEqual(new Set(["{git-meta.sqlite*,refs/meta/**,packed-refs}"]));
+      expect(new Set(h.watchers.patterns())).toEqual(new Set(["{git-meta.sqlite,refs/meta/**,packed-refs}"]));
     });
 
     it("keeps one watcher per Root however often it reloads", async () => {
