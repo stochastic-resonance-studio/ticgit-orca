@@ -1,3 +1,8 @@
 allowBuilds:
   '@vscode/vsce-sign': true
   esbuild: true
+minimumReleaseAgeExclude:
+  - '@sr-labs/changelog@0.4.2'
+  - '@sr-labs/core@0.5.0'
+  - '@sr-labs/devkit@0.7.0'
+  - '@sr-labs/release-tag@0.6.1'

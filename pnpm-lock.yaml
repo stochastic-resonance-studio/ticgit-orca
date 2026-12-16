@@ -167,8 +167,8 @@ importers:
   .:
     devDependencies:
       '@sr-labs/devkit':
-        specifier: ^0.2.1
-        version: 0.2.1
+        specifier: ^0.7.0
+        version: 0.7.0
       '@types/node':
         specifier: ^26.6.3
         version: 26.6.3
@@ -449,28 +449,23 @@ packages:
   '@rolldown/pluginutils@1.0.1':
     resolution: {integrity: sha512-2j9bGt5Jh8hj+vPtgzPtl72j0yRxHAyumoo6TNfAjsLB04UtpSvPbPcDcBMxz7n+9CYB0c1GxQFxYRg2jimqGw==}
 
-  '@sr-labs/agentmail-ui@0.2.1':
-    resolution: {integrity: sha512-BBtvHfrGRT9YiHNwZKaHoxStGaQxXwdcOdQwXUUmiefsaQvtVZVGXD4TayVRmC3P7koHxn1/GgCopjmnGRPCWQ==}
-    engines: {node: '>=20.12'}
+  '@sr-labs/changelog@0.4.2':
+    resolution: {integrity: sha512-I1/VPB3oNq8WQw5qqmY7F9ILeMcaK4d+4P9s66t72tojV7ck7pAG5WUmantqTRluEGFr63JYW2JNkxwgFtIpGg==}
+    engines: {node: '>=24.22.3'}
     hasBin: true
 
-  '@sr-labs/changelog@0.2.1':
-    resolution: {integrity: sha512-xMdqVR11vE6YYYCL/AYkBcJJtS7p5AHCYPSldTwXEa6mHgaZyLcXiMzi1LPRiE1ErL9QTIokKDF26gWbGXK1HQ==}
-    engines: {node: '>=20'}
+  '@sr-labs/core@0.5.0':
+    resolution: {integrity: sha512-ctOR9jnIiyDnbUlKFwQRwoYbWV4giqnoMmK8AtNVtjPBtEjmrFS6qkcBDX/lFLMzJOGfo8QjIQZIrxI/ITfARQ==}
+    engines: {node: '>=24.22.3'}
+
+  '@sr-labs/devkit@0.7.0':
+    resolution: {integrity: sha512-4QmbYpfhn/D1gZvd79tM6OeNCL/L+bbxfJWT2GXIn+EwGtcUPF4ycR4wpwkztg0hkpVgGtssG5jiO9DWJrZ3Pw==}
+    engines: {node: '>=24.22.3'}
     hasBin: true
 
-  '@sr-labs/core@0.2.1':
-    resolution: {integrity: sha512-gF/IFptN89GeTUQmCDbEfqHQM2DHxHra4aSWnTcSKo1Vf6hgqRi94Q+jfCHybo7Li2JMyfS2EZcuBqC4dUMPEg==}
-    engines: {node: '>=20'}
-
-  '@sr-labs/devkit@0.2.1':
-    resolution: {integrity: sha512-kATfsrtBRnxxwcPd3xtxR+dZ8xZ230RPoblHnTHL4dZXcZwRQyEdchAusnVZoYUyirKGNyc3V/BKJcmCN5vINQ==}
-    engines: {node: '>=20.12'}
-    hasBin: true
-
-  '@sr-labs/release-tag@0.2.1':
-    resolution: {integrity: sha512-N16vYBXyBg3XBg355tVlrabHEmWbc4ugi19/tpi2mA5SXakUjtvJ8/2hSOHY1tGtfy+ioVu5lKjSW08h0Ztf0w==}
-    engines: {node: '>=20'}
+  '@sr-labs/release-tag@0.6.1':
+    resolution: {integrity: sha512-M0hC9wd2HOmmv8vWBrT0FNR6xuR+SWayalFp+yNGSyCKtc53G8B+XoB6G4hFItdvN2q2Qsq7wnMEaezQO/uppw==}
+    engines: {node: '>=24.22.3'}
     hasBin: true
 
   '@types/chai@5.2.3':
@@ -1016,24 +1011,21 @@ snapshots:
 
   '@rolldown/pluginutils@1.0.1': {}
 
-  '@sr-labs/agentmail-ui@0.2.1': {}
-
-  '@sr-labs/changelog@0.2.1':
+  '@sr-labs/changelog@0.4.2':
     dependencies:
-      '@sr-labs/core': 0.2.1
+      '@sr-labs/core': 0.5.0
 
-  '@sr-labs/core@0.2.1': {}
+  '@sr-labs/core@0.5.0': {}
 
-  '@sr-labs/devkit@0.2.1':
+  '@sr-labs/devkit@0.7.0':
     dependencies:
-      '@sr-labs/agentmail-ui': 0.2.1
-      '@sr-labs/changelog': 0.2.1
-      '@sr-labs/release-tag': 0.2.1
+      '@sr-labs/changelog': 0.4.2
+      '@sr-labs/release-tag': 0.6.1
 
-  '@sr-labs/release-tag@0.2.1':
+  '@sr-labs/release-tag@0.6.1':
     dependencies:
-      '@sr-labs/changelog': 0.2.1
-      '@sr-labs/core': 0.2.1
+      '@sr-labs/changelog': 0.4.2
+      '@sr-labs/core': 0.5.0
 
   '@types/chai@5.2.3':
     dependencies:

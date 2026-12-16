@@ -22,10 +22,21 @@
     "changelog": "devkit changelog"
   },
   "devDependencies": {
-    "@sr-labs/devkit": "^0.2.1",
+    "@sr-labs/devkit": "^0.7.0",
     "@types/node": "^26.6.3",
     "typescript": "^7.0.2",
     "vitest": "^5.0.2"
   },
-  "private": true
+  "private": true,
+  "devkit": {
+    "versionFiles": {
+      "ticgit-orca": [
+        "orca-plugin.json"
+      ]
+    },
+    "hooks": {
+      "preRelease": "pnpm test",
+      "beforeCommit": "pnpm build"
+    }
+  }
 }
