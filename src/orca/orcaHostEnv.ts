@@ -1,4 +1,3 @@
-import { execFile } from "node:child_process";
 import { watch } from "node:fs";
 import { access, constants, stat } from "node:fs/promises";
 import { homedir } from "node:os";
@@ -8,6 +7,7 @@ import type { SystemProbe } from "../cli/binaryLocator";
 import { isInitialized } from "../cli/initialized";
 import type { HostEnv, Notifications } from "../host/hostEnv";
 import type { WebviewPort } from "../host/webviewPort";
+import { writeClipboard } from "./clipboard";
 
 /** The status bar item declared in orca-plugin.json. */
 const STATUS_ITEM = "ticgit";
@@ -110,7 +110,7 @@ export async function createOrcaHostEnv(orca: OrcaWorkerApi, panel: ReturnType<t
     watchGitDir,
     initialized: isInitialized,
     system: createSystemProbe(),
-    clipboard: { writeText },
+    clipboard: { writeText: writeClipboard },
   };
 }
 
@@ -188,15 +188,6 @@ function watchGitDir(dir: string, pattern: string, onEvent: () => void): { dispo
   } catch {
     return { dispose() {} }; // no such dir: the view still refreshes on focus
   }
-}
-
-/** shortcut: Linux needs `wl-copy`; add xclip/xsel fallbacks if a Linux user hits it. */
-function writeText(text: string): Promise<void> {
-  const exe = process.platform === "darwin" ? "pbcopy" : process.platform === "win32" ? "clip" : "wl-copy";
-  return new Promise((resolve, reject) => {
-    const child = execFile(exe, [], (err) => (err ? reject(err) : resolve()));
-    child.stdin?.end(text);
-  });
 }
 
 function createSystemProbe(): SystemProbe {

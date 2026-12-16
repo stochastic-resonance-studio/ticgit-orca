@@ -1636,7 +1636,7 @@
              '<div class="b">' + esc(c.text || '') + '</div></div>';
     }).join('');
     d.innerHTML =
-      '<div class="d-head"><h2>' + esc(t.title) + '</h2>' +
+      '<div class="d-head"><h2 class="copyid copyid-click" title="Click to copy title" data-copy="' + esc(t.title) + '">' + esc(t.title) + '</h2>' +
         '<div class="meta">' + chip(t.state) +
           '<span class="kv">id <b class="copyid copyid-click" title="Click to copy id" data-copy="' + esc(t.id) + '">#' + esc(idShort) + '</b></span>' +
           '<span class="kv">assignee <b>' + esc(t.assigned || '—') + '</b></span>' +
