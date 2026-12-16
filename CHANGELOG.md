@@ -1,5 +1,12 @@
 # Changelog
 
+## v0.3.3 - 2026-12-16
+
+### Fixes
+
+- watch: ignore ti's WAL side files in the live-refresh watcher
+- orca: find the Wayland socket when the plugin host has no WAYLAND_DISPLAY
+
 ## v0.3.2 - 2026-12-16
 
 ### Fixes
