@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.3.1 - 2026-12-16
+
+### Fixes
+
+- orca: settle clipboard copy on Linux, copy ticket title on click
+
 ## v0.3.0 - 2026-12-15
 
 ### Features
