@@ -2,7 +2,7 @@
   "name": "ticgit-orca",
   "displayName": "TicGit UI for Orca",
   "description": "Unofficial ticket list, board and detail views for TicGit, the git-native ticket system. Not affiliated with the TicGit project.",
-  "version": "0.3.1",
+  "version": "0.3.2",
   "license": "MIT",
   "keywords": [
     "ticgit",
