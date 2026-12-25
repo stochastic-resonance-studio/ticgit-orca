@@ -1,6 +1,6 @@
-# TicGit for VS Code
+# TicGit UI for Orca
 
-A VS Code front end for TicGit, the git-native ticket system. Ports the JetBrains "TicGit UI" plugin; the `ti` CLI stays the source of truth for tickets.
+An Orca plugin and front end for TicGit, the git-native ticket system. Ported from the VS Code extension, which ports the JetBrains "TicGit UI" plugin; the `ti` CLI stays the source of truth for tickets.
 
 ## Language
 
@@ -17,12 +17,12 @@ The coarse open/closed value `ti` assigns to a Ticket from its State. Users filt
 _Avoid_: State (a different concept), category
 
 **Root**:
-A git repository the extension operates on, as reported by VS Code's built-in Git extension. A workspace can have several.
-_Avoid_: Repo root, workspace folder, project
+The folder of the focused Orca workspace, where the plugin runs `ti`. Only a workspace on this computer has one, and there is at most one at a time. It changes when the user focuses another workspace.
+_Avoid_: Repo root, project
 
-**Side view**:
-The TicGit UI as shown in VS Code's secondary side bar, where it lives by default. Distinct from the editor tab that "Open in Editor" opens, which shows the same UI wherever the user places it.
-_Avoid_: Sidebar (VS Code has a primary and a secondary one), panel (VS Code's bottom area, a different thing)
+**Panel**:
+The TicGit UI as shown in Orca's right sidebar.
+_Avoid_: Side view, sidebar (Orca's area that holds the Panel)
 
 **Current Ticket**:
 The one Ticket `ti` has checked out for the user to work on. Checkout, Next and Close change it.
