@@ -1,5 +1,15 @@
 # Changelog
 
+## v0.4.0 - 2026-12-25
+
+### Features
+
+- refuse changes a repository's managing tool does not allow (ticket 665659)
+
+### Fixes
+
+- orca: report a clipboard tool's exit code when it quits before reading
+
 ## v0.3.3 - 2026-12-16
 
 ### Fixes
