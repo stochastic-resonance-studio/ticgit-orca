@@ -16,12 +16,29 @@
   }
 
   orca.plugin.on('ticgit.out', deliver);
+  // Orca drops posts past 200 per 10 s without telling the host, so a chunk can be lost. Give up on
+  // a message 10 s after its last chunk (Orca's rate window) and ask for the state again, at most 3
+  // times in a row so that a state that never gets through does not loop (ticket `783a5e`).
+  var CHUNK_TIMEOUT_MS = 10000;
+  var MAX_REFRESHES = 3;
   var parts = {};
+  var refreshes = 0;
+  function abandon(id) {
+    delete parts[id];
+    if (refreshes >= MAX_REFRESHES) return;
+    refreshes++;
+    send({ command: 'refresh' });
+  }
   orca.plugin.on('ticgit.chunk', function (c) {
-    var p = (parts[c.id] = parts[c.id] || { got: 0, list: [] });
+    var p = (parts[c.id] = parts[c.id] || { got: 0, list: [], timer: 0 });
+    clearTimeout(p.timer);
     p.list[c.i] = c.part;
-    if (++p.got < c.n) return;
+    if (++p.got < c.n) {
+      p.timer = setTimeout(function () { abandon(c.id); }, CHUNK_TIMEOUT_MS);
+      return;
+    }
     delete parts[c.id];
+    refreshes = 0;
     deliver(JSON.parse(p.list.join('')));
   });
 
