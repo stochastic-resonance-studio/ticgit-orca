@@ -1,10 +1,11 @@
 import { existsSync, statSync } from "node:fs";
-import { mkdtemp, mkdir, realpath, rm } from "node:fs/promises";
+import { mkdtemp, mkdir, realpath, rm, writeFile } from "node:fs/promises";
 import { homedir, tmpdir } from "node:os";
 import { delimiter, dirname, join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { RealCommandRunner } from "../src/cli/commandRunner";
 import { isInitialized } from "../src/cli/initialized";
+import { MARKER_FILE, readMarker } from "../src/cli/managedMarker";
 import { createRealRunnerHarness } from "./support/harness";
 
 /**
@@ -246,6 +247,32 @@ describe.skipIf(ti === null || git === null)("bridge over a real ti in a temp gi
     const after = h.posted.filter((m) => m.command === "users").at(-1);
     expect(after.error).toBe("");
     expect(after.users.itnick).toBeUndefined();
+  });
+
+  it("leaves a Ticket's State alone on a Managed Root, and still takes the comment its marker allows (ticket 665659)", async () => {
+    const m = createRealRunnerHarness(
+      { root: repo, binaryPath: ti!, executables: [ti!], pathDirs: [dirname(ti!)], home: process.env.HOME, confirmAnswer: true, marker: readMarker },
+      runner,
+    );
+    await m.start();
+    const { id, state: before } = m.lastState().tickets[0];
+    const now = () => m.lastState().tickets.find((t: any) => t.id === id);
+    const marker = join(repo, MARKER_FILE);
+    await writeFile(marker, JSON.stringify({ managed: { by: "planner", message: "Use planner.", allow: ["comment"] } }));
+    try {
+      const target = before === "blocked" ? "review" : "blocked";
+      await m.send({ command: "setState", id, value: target });
+      await m.send({ command: "deleteTicket", id });
+      await m.send({ command: "comment", id, value: "allowed here" });
+
+      expect(now().state).toBe(before);
+      expect(now().comments.map((c: any) => c.text)).toContain("allowed here");
+      expect(m.notifications().map((n) => n.message)).toEqual(["TicGit: Use planner.", "TicGit: Use planner."]);
+      expect(m.confirmations()).toEqual([]);
+    } finally {
+      await rm(marker);
+      m.dispose();
+    }
   });
 
   it("sees the initialized repository as Initialized, and a fresh one as not", async () => {

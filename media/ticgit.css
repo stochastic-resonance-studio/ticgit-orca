@@ -308,6 +308,8 @@ body.resizing { cursor:col-resize; user-select:none; }
   border-bottom: 2px solid var(--border); text-transform: uppercase; letter-spacing: .03em;
 }
 .bcol-dot { width: 7px; height: 7px; border-radius: 50%; display: inline-block; }
+.managed-badge { display: inline-flex; color: var(--muted); }
+.managed-badge .ic { width: 11px; height: 11px; }
 .bcol-n { margin-left: auto; color: var(--muted); font-weight: 500; }
 .bcol-body { flex: 1; overflow-y: auto; padding: 6px; display: flex; flex-direction: column; gap: 6px; min-height: 40px; }
 .bcol-empty { color: var(--faint); font-size: 11px; text-align: center; padding: 14px 6px; border: 1px dashed var(--border); border-radius: 4px; }

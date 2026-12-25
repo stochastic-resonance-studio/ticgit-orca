@@ -32,6 +32,10 @@ export const newTicketMessage = { command: "newTicket" } as const;
 export function dispatchInbound(msg: InboundMessage, ctx: DispatchContext): void {
   const { service, webview, env, drawer, onWork } = ctx;
   if (isPanelMessage(msg)) return dispatchPanel(msg, { service, webview, onWork });
+  /** Asks before a write, but not about one the Root's manager refuses anyway (ticket `665659`). */
+  const askFirst = async (verb: string, question: string, accept: string, write: () => Promise<void>) => {
+    if ((await service.allows(verb)) && (await env.notifications.confirm(question, accept))) await write();
+  };
   switch (msg.command) {
     case "ready": { // page booted: deliver settings and initial state now, then load
       drawer.close(); // a rebuilt page starts with its drawer closed
@@ -83,7 +87,7 @@ export function dispatchInbound(msg: InboundMessage, ctx: DispatchContext): void
       // A blocked card dropped under the WARN policy (ticket `803ade`) carries its warning: the
       // page can't ask itself, as webviews ignore window.confirm.
       if (!msg.confirm) onWork(move());
-      else onWork(env.notifications.confirm(msg.confirm, "Move anyway").then((yes) => (yes ? move() : undefined)));
+      else onWork(askFirst("state", msg.confirm, "Move anyway", move));
       break;
     }
     case "assign":
@@ -115,11 +119,7 @@ export function dispatchInbound(msg: InboundMessage, ctx: DispatchContext): void
     case "deleteTicket": {
       const title = service.state.tickets.find((t) => t.id === msg.id)?.title || msg.id;
       const message = `Delete “${title}” and all of its sub-issues? This permanently removes the ticket from TicGit and cannot be undone.`;
-      onWork(
-        env.notifications
-          .confirm(message, "Delete")
-          .then((yes) => (yes ? service.mutate(undefined, (c) => c.deleteTickets([msg.id]).then(() => undefined)) : undefined)),
-      );
+      onWork(askFirst("delete", message, "Delete", () => service.mutate(undefined, (c) => c.deleteTickets([msg.id]).then(() => undefined))));
       break;
     }
     case "setParent":

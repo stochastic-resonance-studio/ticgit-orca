@@ -1,4 +1,5 @@
 import type { CommandRunner } from "../cli/commandRunner";
+import { checkAllowed, MARKER_FILE, ManagedRefusal, type MarkerReading } from "../cli/managedMarker";
 import { TicgitClient } from "../cli/ticgitClient";
 import { TicgitException } from "../cli/ticgitException";
 import type { Ticket } from "../cli/types";
@@ -20,6 +21,8 @@ export interface ServiceDeps {
   /** The Roots Git currently reports, in order. */
   roots: () => readonly string[];
   initialized: (root: string) => Promise<boolean>;
+  /** The Root's marker, read again for every operation, so a change counts at once. */
+  marker: (root: string) => Promise<MarkerReading>;
   notifications: Notifications;
   /** Reveal a setting (by id) in the Settings UI. */
   openSetting: (id: string) => void;
@@ -38,6 +41,8 @@ export class TicgitService {
    * repeats on every load, so a `ti init` run in a terminal enables Sync at the next refresh.
    */
   private readonly metaRemoteRoots = new Set<string>();
+  /** The marker problem last reported per Root, so a reload does not repeat it. */
+  private readonly markerProblems = new Map<string, string>();
   /** Whether `gh` runs; probed once per session (not Root-specific, and it rarely changes). */
   private ghAvailable: boolean | undefined;
 
@@ -152,7 +157,24 @@ export class TicgitService {
     return this.inflight;
   }
 
+  /**
+   * Whether the active Root's manager allows the `ti` command `verb`, for an operation that asks the
+   * user something first. A refusal is reported, as `mutate` would after the answer.
+   */
+  async allows(verb: string): Promise<boolean> {
+    const target = await this.target();
+    if (target.kind !== "ready") return true; // `mutate` reports what is missing
+    try {
+      checkAllowed(target.marker.managed, [verb]);
+      return true;
+    } catch (e) {
+      this.reportFailure(e, undefined);
+      return false;
+    }
+  }
+
   private reportFailure(e: unknown, label: OperationLabel | undefined): void {
+    if (e instanceof ManagedRefusal) return this.deps.notifications.show({ level: "warning", message: `TicGit: ${e.message}`, actions: [] });
     if (isSpawnMissing(e)) return this.report("warning", missingBinary, [this.settingsAction()]);
     const outputAction = this.outputAction();
     if (e instanceof TicgitException) {
@@ -219,7 +241,8 @@ export class TicgitService {
     if (root === null) return { kind: "noRoot", roots, gitDisabled };
     const binary = await this.deps.binary();
     if (binary === null) return { kind: "noBinary", roots, root, gitDisabled };
-    return { kind: "ready", roots, root, gitDisabled, client: new TicgitClient(this.deps.runner, () => binary, root) };
+    const marker = await this.deps.marker(root);
+    return { kind: "ready", roots, root, gitDisabled, marker, client: new TicgitClient(this.deps.runner, () => binary, root, marker.managed) };
   }
 
   private async load(): Promise<void> {
@@ -245,6 +268,7 @@ export class TicgitService {
       return;
     }
 
+    this.reportMarkerProblem(root, target.marker.problem);
     try {
       const { client } = target;
       const tickets = await client.list();
@@ -257,10 +281,17 @@ export class TicgitService {
       }
       const metaRemoteConfigured = await this.probeMetaRemote(client, root);
       this.ghAvailable ??= await client.ghAvailable();
-      this.dispatch({ type: "loaded", tickets, savedViews, currentUser, metaRemoteConfigured, ghAvailable: this.ghAvailable });
+      this.dispatch({ type: "loaded", managed: target.marker.managed, tickets, savedViews, currentUser, metaRemoteConfigured, ghAvailable: this.ghAvailable });
     } catch (e) {
       this.dispatch({ type: "failed", error: errorText(e), binaryMissing: isSpawnMissing(e) });
     }
+  }
+
+  private reportMarkerProblem(root: string, problem: string | null): void {
+    if (problem === null) return void this.markerProblems.delete(root);
+    if (this.markerProblems.get(root) === problem) return;
+    this.markerProblems.set(root, problem);
+    this.report("warning", { title: `${MARKER_FILE} is ignored`, body: `This repository is treated as not managed: ${problem}.` });
   }
 
   private async probeMetaRemote(client: TicgitClient, root: string): Promise<boolean> {
@@ -283,7 +314,7 @@ type Target =
   | { kind: "restricted" }
   | { kind: "noRoot"; roots: readonly string[]; gitDisabled: boolean }
   | { kind: "noBinary"; roots: readonly string[]; root: string; gitDisabled: boolean }
-  | { kind: "ready"; roots: readonly string[]; root: string; gitDisabled: boolean; client: TicgitClient };
+  | { kind: "ready"; roots: readonly string[]; root: string; gitDisabled: boolean; marker: MarkerReading; client: TicgitClient };
 
 const missingBinary: Message = {
   title: "`ti` not found",

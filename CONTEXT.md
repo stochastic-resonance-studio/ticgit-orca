@@ -47,3 +47,7 @@ _Avoid_: Ready (collides with the `ready-for-agent` triage tag), set up
 **Sync**:
 The action that pulls the remote's Tickets, merges them into the local ones, then pushes the merged result back. Distinct from a push on its own, which sends local changes without pulling first. A Sync that reports success means every local change is on the remote.
 _Avoid_: Upload, publish, refresh (that only re-reads local Tickets)
+
+**Managed Root**:
+A Root whose Tickets another tool manages, as a marker file (`.ticgit-ui.json`) at its top says. TicGit UI reads it as usual, and refuses every operation the marker does not allow before running `ti`. Commands typed in a terminal are not affected.
+_Avoid_: Locked, read-only (the marker may allow some writes), restricted (that is an untrusted workspace)

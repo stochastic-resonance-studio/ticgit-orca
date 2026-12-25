@@ -1,4 +1,5 @@
 import type { SystemProbe } from "../cli/binaryLocator";
+import type { MarkerReading } from "../cli/managedMarker";
 import type { Notifications } from "../service/notifications";
 
 export type { NotificationAction, NotificationLevel, Notifications } from "../service/notifications";
@@ -44,6 +45,8 @@ export interface HostEnv {
   notifications: Notifications;
   /** Whether the Root holds `ti`'s metadata store (CONTEXT.md: Initialized). */
   initialized(root: string): Promise<boolean>;
+  /** What the Root's marker says (CONTEXT.md: Managed Root). */
+  marker(root: string): Promise<MarkerReading>;
   system: SystemProbe;
   /** Reveal a setting (by id, e.g. `git.enabled`) in the Settings UI. */
   openSetting(id: string): void;

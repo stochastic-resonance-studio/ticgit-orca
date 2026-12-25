@@ -5,6 +5,7 @@ import { delimiter, matchesGlob } from "node:path";
 import type { OrcaWorkerApi } from "orca/worker";
 import type { SystemProbe } from "../cli/binaryLocator";
 import { isInitialized } from "../cli/initialized";
+import { readMarker } from "../cli/managedMarker";
 import type { HostEnv, Notifications } from "../host/hostEnv";
 import type { WebviewPort } from "../host/webviewPort";
 import { writeClipboard } from "./clipboard";
@@ -109,6 +110,7 @@ export async function createOrcaHostEnv(orca: OrcaWorkerApi, panel: ReturnType<t
     config,
     watchGitDir,
     initialized: isInitialized,
+    marker: readMarker,
     system: createSystemProbe(),
     clipboard: {
       writeText: (text) =>

@@ -20,7 +20,7 @@ The plugin is free, with no paid features. It collects no analytics or telemetry
 
 ## Origin
 
-It is a port of Scual's VS Code extension ([gitlab.com/Scual/ticgit-vscode](https://gitlab.com/Scual/ticgit-vscode), the `upstream` remote), which ports the JetBrains "TicGit UI" plugin. Everything in `src/cli`, `src/service`, `src/host`, `media/ticgit.*` and `test/` is upstream code, unchanged apart from the manifest tests (now on `orca-plugin.json`); only the Orca adapter is new.
+It is a port of Scual's VS Code extension ([gitlab.com/Scual/ticgit-vscode](https://gitlab.com/Scual/ticgit-vscode), the `upstream` remote), which ports the JetBrains "TicGit UI" plugin. Everything in `src/cli`, `src/service`, `src/host`, `media/ticgit.*` and `test/` is upstream code, unchanged apart from the manifest tests (now on `orca-plugin.json`) and [managed repositories](#managed-repositories); only the Orca adapter is new.
 
 Vocabulary (Ticket, State, Status, Root) is in [`CONTEXT.md`](CONTEXT.md).
 
@@ -45,6 +45,34 @@ Vocabulary (Ticket, State, Status, Root) is in [`CONTEXT.md`](CONTEXT.md).
 - The `ti` CLI (`ti --version`). The plugin looks for it in the **Path to ti** setting, then on `PATH`, then in common install directories such as `~/.cargo/bin`.
 - Optional: `gh`, only for **Import from GitHub**.
 - To develop: Node.js 22+ and pnpm (`corepack enable`).
+
+## Managed repositories
+
+A tool that keeps its own records about tickets can stop TicGit UI from changing them behind its back. It puts a `.ticgit-ui.json` at the top of the repository:
+
+```json
+{
+  "managed": {
+    "by": "planner",
+    "message": "Tickets here change state only through planner. Notes and tags are fine.",
+    "allow": ["comment", "tag"],
+    "url": "https://example.com/planner"
+  }
+}
+```
+
+| Field | Meaning |
+| --- | --- |
+| `by` | The tool's name. Required. |
+| `message` | What you read when TicGit UI refuses something. Required. |
+| `allow` | The `ti` commands TicGit UI may still run, such as `comment`, `tag`, `state` or `sync`. Default: none. |
+| `url` | Shown after the message. Optional. |
+
+Reading always works. Everything else the panel does is refused before `ti` runs, unless `allow` lists its command: moving, closing, creating, deleting, nesting and checking out tickets, but also Sync, Push, imports, saved views, users, writeups and reviews. The view reloads, so a dragged card goes back, and the board's column headers show a lock.
+
+An edit that changes several fields runs one command per field and stops at the first one that is refused.
+
+A file that cannot be read this way is reported once and ignored. The marker guards against accidents in this panel, not against `ti` in a terminal.
 
 ## Develop
 

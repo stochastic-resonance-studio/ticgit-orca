@@ -2,6 +2,7 @@ import { createTicgitHost } from "../../src/host/ticgitHost";
 import type { HostEnv, NotificationAction, NotificationLevel } from "../../src/host/hostEnv";
 import type { HostCommand } from "../../src/host/commands";
 import type { WebviewPort } from "../../src/host/webviewPort";
+import { unmanaged, type MarkerReading } from "../../src/cli/managedMarker";
 import type { CommandRunner } from "../../src/cli/commandRunner";
 import { FakeCommandRunner, type ScriptReply, type Invocation } from "./fakeCommandRunner";
 
@@ -30,6 +31,8 @@ export interface HarnessOptions {
   clipboardFails?: boolean;
   /** Whether the Root holds `ti`'s metadata store (CONTEXT.md: Initialized; default true). */
   initialized?: boolean | ((root: string) => boolean);
+  /** What the Root's marker says (CONTEXT.md: Managed Root; default none). Asked on every operation. */
+  marker?: (root: string) => MarkerReading | Promise<MarkerReading>;
   /** No webview is attached at first (sidebar never opened); `showView()` attaches it. */
   hidden?: boolean;
   script: (inv: Invocation) => ScriptReply;
@@ -109,6 +112,7 @@ function assemble<R extends CommandRunner>(opts: HarnessOptions, runner: R) {
       const init = opts.initialized ?? true;
       return Promise.resolve(typeof init === "function" ? init(root) : init);
     },
+    marker: async (root) => (await opts.marker?.(root)) ?? unmanaged,
     clipboard: {
       writeText: async (t) => {
         if (opts.clipboardFails) throw new Error("clipboard unavailable");

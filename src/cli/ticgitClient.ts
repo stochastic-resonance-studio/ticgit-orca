@@ -2,6 +2,7 @@ import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { CommandResult, CommandRunner } from "./commandRunner";
+import { checkAllowed, type Managed } from "./managedMarker";
 import { TicgitException } from "./ticgitException";
 import { parseSavedViews, type SavedView } from "./savedViews";
 import { parseHistory, parseStats, parseSyncResult, parseTicketJson, parseTicketList, parseTicketsJson, parseUsers, type HistoryEntry, type Stats, type SyncResult, type Ticket } from "./types";
@@ -30,13 +31,14 @@ export interface NewTicket {
  * Typed wrapper over the `ti` CLI. All process access goes through the
  * injected runner; `binary` resolves the executable lazily so a settings
  * change is picked up without rebuilding the client; `root` is the git
- * working directory `ti` runs in.
+ * working directory `ti` runs in; `managed` is its marker, which every `ti` call is checked against.
  */
 export class TicgitClient {
   constructor(
     private readonly runner: CommandRunner,
     private readonly binary: () => string,
     readonly root: string,
+    private readonly managed: Managed | null = null,
   ) {}
 
   async list(): Promise<Ticket[]> {
@@ -432,8 +434,9 @@ export class TicgitClient {
     return this.withTempFile(`${title}\n\n${description}`, use);
   }
 
-  /** Run `ti <args>` in the root; throw TicgitException on nonzero exit. */
+  /** Run `ti <args>` in the root; throw TicgitException on nonzero exit, ManagedRefusal before running a call the Root's manager does not allow. */
   private async exec(args: string[]): Promise<CommandResult> {
+    checkAllowed(this.managed, args);
     const res = await this.runner.run(this.binary(), args, this.root);
     if (res.exitCode !== 0) {
       const msg = res.stderr.trim() || res.stdout.trim() || `ti ${args.join(" ")} failed (exit ${res.exitCode})`;

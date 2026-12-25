@@ -51,6 +51,7 @@ export function stateMessage(state: TicgitState) {
       gitDisabled: state.gitDisabled,
       binaryMissing: state.binaryMissing,
       initialized: state.initialized,
+      managedBy: state.managed?.by ?? "",
       untrusted: state.untrusted,
       error: state.error,
       loading: state.loading,

@@ -193,7 +193,7 @@
   }
   var state = {
     tickets: [], roots: [], activeRoot: '', gitDisabled: false, filters: {},
-    binaryMissing: false, initialized: true, error: '', loading: false,
+    binaryMissing: false, initialized: true, managedBy: '', error: '', loading: false,
     selectedId: null, detailTicket: null, detailHistory: null,
     metaRemoteConfigured: true, ghAvailable: true, currentUser: ''
   };
@@ -416,6 +416,12 @@
   // active. A ticket that is itself a parent still only renders as a card
   // inside ITS OWN parent's lane (or "No parent") — its lane header stands in
   // for it, matching the flat board where a card is never duplicated.
+  // --- managed-badge:begin --- a lock in every column header of a Managed Root (ticket `665659`)
+  function managedBadge() {
+    if (!state.managedBy) return '';
+    return '<span class="managed-badge" title="Managed by ' + esc(state.managedBy) + '">' + ic('lock') + '</span>';
+  }
+  // --- managed-badge:end ---
   function renderSwimlanes(rows, byId) {
     var board = el('board'); if (!board) return;
     var rowsById = indexById(rows);  // Index only the filtered rows for visibility checks
@@ -430,7 +436,7 @@
     var colTemplate = 'grid-template-columns:repeat(' + COLUMNS.length + ',minmax(150px,1fr))';
     var colsHead = '<div class="lane-cols-head" style="' + colTemplate + '">' +
       COLUMNS.map(function (c) {
-        return '<div class="lane-col-lbl"><span class="bcol-dot" style="background:var(' + c.token + ')"></span>' + esc(c.label) + '</div>';
+        return '<div class="lane-col-lbl"><span class="bcol-dot" style="background:var(' + c.token + ')"></span>' + esc(c.label) + managedBadge() + '</div>';
       }).join('') + '</div>';
     var body = lanes.map(function (lane) {
       var cells = COLUMNS.map(function (col) {
@@ -451,6 +457,8 @@
     if (md) cancelDrag(); // a background re-render mid-drag would detach the dragged node
     renderBoardModeSeg();
     board.classList.toggle('epic-mode', state.boardMode === 'epic');
+    // The column headers are hidden from assistive tech, so the board's own name says it too.
+    board.setAttribute('aria-label', 'Ticket board' + (state.managedBy ? ', managed by ' + state.managedBy : ''));
     var byId = indexById(state.tickets);
     var rows = applyView(state.tickets, view);
     if (state.boardMode === 'epic') { renderSwimlanes(rows, byId); return; }
@@ -461,7 +469,7 @@
           esc(b.column.label) + ', ' + b.tickets.length + (b.tickets.length === 1 ? ' ticket' : ' tickets') + '">' +
         '<div class="bcol-head" aria-hidden="true">' +
           '<span class="bcol-dot" style="background:var(' + b.column.token + ')"></span>' +
-          esc(b.column.label) + '<span class="bcol-n">' + b.tickets.length + '</span>' +
+          esc(b.column.label) + managedBadge() + '<span class="bcol-n">' + b.tickets.length + '</span>' +
         '</div>' +
         '<div class="bcol-body">' + (cards || '<div class="bcol-empty">Drop here</div>') + '</div>' +
       '</div>';

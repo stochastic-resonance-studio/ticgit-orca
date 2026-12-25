@@ -24,7 +24,7 @@ function hasName(b: string): boolean {
 
 describe("page icon sprite (ticket 909ec8: stories 18 and 19)", () => {
   it("defines every symbol the ticket lists, once each", () => {
-    const wanted = "all open close list board columns epic mine new add remove filter next refresh more kebab save trash stats writeups reviews users sync push import edit checkout comment priority points move link show promote init subtree parent blocked assignee".split(" ");
+    const wanted = "all open close list board columns epic mine new add remove filter next refresh more kebab save trash stats writeups reviews users sync push import edit checkout comment priority points move link show promote init subtree parent blocked assignee lock".split(" ");
     for (const n of wanted) expect(symbols.filter((s) => s === n), n).toHaveLength(1);
     expect(symbols).toHaveLength(wanted.length);
   });

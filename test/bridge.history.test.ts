@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { TicgitClient } from "../src/cli/ticgitClient";
 import { parseHistory, type HistoryEntry } from "../src/cli/types";
+import { unmanaged } from "../src/cli/managedMarker";
 import { TicgitService, type ServiceDeps } from "../src/service/ticgitService";
 import { parseInbound } from "../src/host/inbound";
 import { createHarness, DEFAULT_TI } from "./support/harness";
@@ -40,6 +41,7 @@ function makeService(overrides: Partial<ServiceDeps> = {}) {
     gitEnabled: () => true,
     roots: () => ["/repo"],
     initialized: async () => true,
+    marker: async () => unmanaged,
     notifications,
     openSetting: () => {},
     ...overrides,
