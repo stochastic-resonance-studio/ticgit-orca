@@ -36,27 +36,27 @@ describe("copy ticket id from the detail (ticket 00aa36)", () => {
 
     expect(api.onCopyIdClick(targetIn(b))).toBe(true);
 
-    expect(posted).toEqual([{ command: "copyId", id: "a1b2c3d4-0000-4000-8000-000000000001", what: "id" }]);
+    expect(posted).toEqual([{ command: "copyId", text: "a1b2c3d4-0000-4000-8000-000000000001", kind: "id" }]);
     expect(api.anchor()).toBe(b);
   });
 
   it("says it is copying the title when the title badge is clicked", () => {
     const { api, posted } = load();
     const title: Badge = {
-      getAttribute: (name) => ({ "data-copy": "Fix login", "data-copy-what": "title" })[name] ?? null,
+      getAttribute: (name) => ({ "data-copy": "Fix login", "data-copy-kind": "title" })[name] ?? null,
       classList: { contains: (c) => ["copyid", "copyid-click"].includes(c) },
     };
 
     expect(api.onCopyIdClick(targetIn(title))).toBe(true);
 
-    expect(posted).toEqual([{ command: "copyId", id: "Fix login", what: "title" }]);
+    expect(posted).toEqual([{ command: "copyId", text: "Fix login", kind: "title" }]);
   });
 
   it("marks only the detail's title as a title copy", () => {
-    const marked = js.split("\n").filter((line) => line.includes('data-copy-what="'));
+    const marked = js.split("\n").filter((line) => line.includes('data-copy-kind="'));
 
     expect(marked).toHaveLength(1);
-    expect(marked[0]).toContain('data-copy-what="title" data-copy="\' + esc(t.title)');
+    expect(marked[0]).toContain('data-copy-kind="title" data-copy="\' + esc(t.title)');
   });
 
   it("does not copy again on the second click of a double-click", () => {
@@ -66,7 +66,7 @@ describe("copy ticket id from the detail (ticket 00aa36)", () => {
     api.onCopyIdClick(targetIn(b), 1);
     expect(api.onCopyIdClick(targetIn(b), 2)).toBe(true);
 
-    expect(posted).toEqual([{ command: "copyId", id: "abc", what: "id" }]);
+    expect(posted).toEqual([{ command: "copyId", text: "abc", kind: "id" }]);
   });
 
   it("swallows but does not copy on a single click of a row or card badge", () => {

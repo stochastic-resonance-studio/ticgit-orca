@@ -3,6 +3,9 @@ import type { NewTicket, ViewFilters } from "../cli/ticgitClient";
 import { flag, isString, stringList, stringOrEmpty, trimmed } from "./fields";
 import { parsePanel, type PanelMessage } from "./panels";
 
+/** What a copied text is, so a failed copy can name it. */
+export type CopyKind = "id" | "title";
+
 /**
  * Everything the page can ask of the host, validated and normalised (ids and values trimmed as
  * each command needs them). Anything else the page posts is not a message: `parseInbound` yields null.
@@ -13,7 +16,7 @@ export type InboundMessage =
   | { command: "next" }
   | { command: "reloadView" } // the error state's Reload button (ticket `4e03a0`)
   | { command: "focus" } // the page regained focus (bridge.js)
-  | { command: "copyId"; id: string; what: "id" | "title" } // `id` is the text to copy, `what` names it; ticket `b31e9a`
+  | { command: "copyId"; text: string; kind: CopyKind } // ticket `b31e9a`
   | { command: "history"; id: string } // ticket `6c4b6d`
   | { command: "show"; id: string }
   | { command: "closeDetail" }
@@ -80,8 +83,11 @@ export function parseInbound(raw: unknown): InboundMessage | null {
       const limit = Number.isInteger(rawLimit) && rawLimit > 0 ? rawLimit : null;
       return { command: "importLinear", team: trimmed(f.team) || null, limit };
     }
-    case "copyId":
-      return id ? { command: "copyId", id, what: f.what === "title" ? "title" : "id" } : null;
+    case "copyId": {
+      const text = trimmed(f.text);
+      const kind: CopyKind = f.kind === "title" ? "title" : "id";
+      return text ? { command: "copyId", text, kind } : null;
+    }
     case "history": // ticket `6c4b6d`
       return id ? { command: "history", id } : null;
     case "show":

@@ -4,14 +4,22 @@ import { readdirSync } from "node:fs";
 /** One way of putting text on the system clipboard: an executable that reads it from stdin. */
 export type ClipboardCommand = { exe: string; args: string[] };
 
+/** The tools of Linux and every other platform that ships no clipboard command of its own. */
+const installedTools: ClipboardCommand[] = [
+  { exe: "wl-copy", args: [] },
+  { exe: "xclip", args: ["-selection", "clipboard"] },
+  { exe: "xsel", args: ["--clipboard", "--input"] },
+];
+
 export function clipboardCommands(platform: NodeJS.Platform = process.platform): ClipboardCommand[] {
   if (platform === "darwin") return [{ exe: "pbcopy", args: [] }];
   if (platform === "win32") return [{ exe: "clip", args: [] }];
-  return [
-    { exe: "wl-copy", args: [] },
-    { exe: "xclip", args: ["-selection", "clipboard"] },
-    { exe: "xsel", args: ["--clipboard", "--input"] },
-  ];
+  return installedTools;
+}
+
+/** What to install when a copy fails, or "" where the system ships its clipboard command. */
+export function clipboardInstallHint(platform: NodeJS.Platform = process.platform): string {
+  return clipboardCommands(platform) === installedTools ? "Install wl-copy (Wayland), xclip or xsel." : "";
 }
 
 /**

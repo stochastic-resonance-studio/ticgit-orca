@@ -62,7 +62,7 @@ describe("copyId acknowledgement", () => {
   it("posts copied once the clipboard took the id", async () => {
     const h = createHarness({ script });
 
-    await h.send({ command: "copyId", id: "abc" });
+    await h.send({ command: "copyId", text: "abc" });
 
     expect(h.posted.filter((m) => m.command === "copied")).toEqual([{ command: "copied", id: "abc" }]);
   });
@@ -70,7 +70,7 @@ describe("copyId acknowledgement", () => {
   it("posts no confirmation and shows an error when the clipboard rejects", async () => {
     const h = createHarness({ script, clipboardFails: true });
 
-    await h.send({ command: "copyId", id: "abc" });
+    await h.send({ command: "copyId", text: "abc" });
 
     expect(h.posted.filter((m) => m.command === "copied")).toEqual([]);
     expect(h.notifications()).toMatchObject([{ level: "error", message: expect.stringContaining("copy") }]);
@@ -91,25 +91,26 @@ describe("copy failure text", () => {
   const titleText = "Could not copy the Ticket title to the clipboard.";
   const tools = " Install wl-copy (Wayland), xclip or xsel.";
 
-  it("names what was being copied, and the tools to install on Linux", async () => {
-    onPlatform("linux");
+  // FreeBSD stands for the other platforms that get the Linux tools.
+  it.each(["linux", "freebsd"] as const)("names what was being copied, and the tools to install, on %s", async (value) => {
+    onPlatform(value);
 
-    expect(await failureText({ id: "abc", what: "id" })).toEqual([idText + tools]);
-    expect(await failureText({ id: "Fix login", what: "title" })).toEqual([titleText + tools]);
+    expect(await failureText({ text: "abc", kind: "id" })).toEqual([idText + tools]);
+    expect(await failureText({ text: "Fix login", kind: "title" })).toEqual([titleText + tools]);
   });
 
   it.each(["darwin", "win32"] as const)("names no tools on %s", async (value) => {
     onPlatform(value);
 
-    expect(await failureText({ id: "abc", what: "id" })).toEqual([idText]);
-    expect(await failureText({ id: "Fix login", what: "title" })).toEqual([titleText]);
+    expect(await failureText({ text: "abc", kind: "id" })).toEqual([idText]);
+    expect(await failureText({ text: "Fix login", kind: "title" })).toEqual([titleText]);
   });
 
-  it("takes a missing or unknown `what` as an id copy", async () => {
+  it("takes a missing or unknown `kind` as an id copy", async () => {
     onPlatform("darwin");
 
-    expect(await failureText({ id: "abc" })).toEqual([idText]);
-    expect(await failureText({ id: "abc", what: "milestone" })).toEqual([idText]);
+    expect(await failureText({ text: "abc" })).toEqual([idText]);
+    expect(await failureText({ text: "abc", kind: "milestone" })).toEqual([idText]);
   });
 });
 
