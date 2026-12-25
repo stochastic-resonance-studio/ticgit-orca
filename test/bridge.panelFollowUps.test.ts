@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 import { parseHistory } from "../src/cli/types";
 import { createHarness } from "./support/harness";
 import { ok, type Invocation, type Reply } from "./support/fakeCommandRunner";
@@ -74,6 +74,42 @@ describe("copyId acknowledgement", () => {
 
     expect(h.posted.filter((m) => m.command === "copied")).toEqual([]);
     expect(h.notifications()).toMatchObject([{ level: "error", message: expect.stringContaining("copy") }]);
+  });
+});
+
+describe("copy failure text", () => {
+  const platform = process.platform;
+  const onPlatform = (value: NodeJS.Platform) => Object.defineProperty(process, "platform", { value });
+  afterEach(() => void onPlatform(platform));
+
+  const failureText = async (message: Record<string, unknown>) => {
+    const h = createHarness({ script, clipboardFails: true });
+    await h.send({ command: "copyId", ...message });
+    return h.notifications().map((n) => n.message);
+  };
+  const idText = "Could not copy the Ticket id to the clipboard.";
+  const titleText = "Could not copy the Ticket title to the clipboard.";
+  const tools = " Install wl-copy (Wayland), xclip or xsel.";
+
+  it("names what was being copied, and the tools to install on Linux", async () => {
+    onPlatform("linux");
+
+    expect(await failureText({ id: "abc", what: "id" })).toEqual([idText + tools]);
+    expect(await failureText({ id: "Fix login", what: "title" })).toEqual([titleText + tools]);
+  });
+
+  it.each(["darwin", "win32"] as const)("names no tools on %s", async (value) => {
+    onPlatform(value);
+
+    expect(await failureText({ id: "abc", what: "id" })).toEqual([idText]);
+    expect(await failureText({ id: "Fix login", what: "title" })).toEqual([titleText]);
+  });
+
+  it("takes a missing or unknown `what` as an id copy", async () => {
+    onPlatform("darwin");
+
+    expect(await failureText({ id: "abc" })).toEqual([idText]);
+    expect(await failureText({ id: "abc", what: "milestone" })).toEqual([idText]);
   });
 });
 

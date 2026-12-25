@@ -17,6 +17,14 @@ describe("copyId through the webview bridge", () => {
     expect(h.copied()).toEqual(["a1b2c3d4-0000-4000-8000-000000000001"]);
   });
 
+  it("copies a title sent as the thing to copy", async () => {
+    const h = createHarness({ script: script() });
+
+    await h.send({ command: "copyId", id: "Fix login", what: "title" });
+
+    expect(h.copied()).toEqual(["Fix login"]);
+  });
+
   it("trims the id before copying", async () => {
     const h = createHarness({ script: script() });
 
