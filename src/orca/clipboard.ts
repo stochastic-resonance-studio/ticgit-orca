@@ -43,8 +43,15 @@ function run({ exe, args }: ClipboardCommand, text: string, env: NodeJS.ProcessE
     // page never got its 'copied' ack.
     const child = spawn(exe, args, { stdio: ["pipe", "ignore", "ignore"], env });
     child.once("error", reject);
-    child.once("close", (code) => (code === 0 ? resolve() : reject(new Error(`${exe} exited with ${code}`))));
-    child.stdin.once("error", reject);
+    // A tool that quits before reading breaks the pipe, sometimes before its exit code is known. The
+    // exit code says more, so a write error only counts when the tool then claims success.
+    let unwritten: Error | undefined;
+    child.stdin.once("error", (e) => (unwritten = e));
+    child.once("close", (code) => {
+      if (code !== 0) reject(new Error(`${exe} exited with ${code}`));
+      else if (unwritten) reject(unwritten);
+      else resolve();
+    });
     child.stdin.end(text);
   });
 }

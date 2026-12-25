@@ -34,6 +34,12 @@ describe("writeClipboard", () => {
     await expect(writeClipboard("x", [{ exe: "/bin/false", args: [] }])).rejects.toThrow();
   });
 
+  it("names the exit code of a tool that quits without reading, not the broken pipe", async () => {
+    const t = fakeTool("exit 1");
+    // More than a pipe holds, so the write always breaks.
+    await expect(writeClipboard("x".repeat(1_000_000), [{ exe: t.exe, args: [] }])).rejects.toThrow("exited with 1");
+  });
+
   it("reaches the compositor from the plugin host's env, which has no WAYLAND_DISPLAY (wl-copy)", async () => {
     // The fake only works, like wl-copy, when it is told which Wayland socket to use.
     const t = fakeTool(`[ "$WAYLAND_DISPLAY" = wayland-1 ] || exit 1; cat > "$0.out"`);
