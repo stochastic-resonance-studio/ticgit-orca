@@ -20,7 +20,8 @@
     var id = badge && badge.getAttribute('data-copy');
     if (!id) return false;
     copyAnchor = badge;
-    post({ command: 'copyId', id: id });
+    // The detail's title is a badge too; the host names what was being copied when the copy fails.
+    post({ command: 'copyId', id: id, what: badge.getAttribute('data-copy-what') || 'id' });
     return true;
   }
   function copiesOnClick(badge) { return !!(badge.classList && badge.classList.contains('copyid-click')); }
@@ -1644,7 +1645,7 @@
              '<div class="b">' + esc(c.text || '') + '</div></div>';
     }).join('');
     d.innerHTML =
-      '<div class="d-head"><h2 class="copyid copyid-click" title="Click to copy title" data-copy="' + esc(t.title) + '">' + esc(t.title) + '</h2>' +
+      '<div class="d-head"><h2 class="copyid copyid-click" title="Click to copy title" data-copy-what="title" data-copy="' + esc(t.title) + '">' + esc(t.title) + '</h2>' +
         '<div class="meta">' + chip(t.state) +
           '<span class="kv">id <b class="copyid copyid-click" title="Click to copy id" data-copy="' + esc(t.id) + '">#' + esc(idShort) + '</b></span>' +
           '<span class="kv">assignee <b>' + esc(t.assigned || '—') + '</b></span>' +

@@ -28,6 +28,12 @@ export interface DispatchContext {
 /** Asks the page to open its create form (ticket `4e03a0`). */
 export const newTicketMessage = { command: "newTicket" } as const;
 
+/** Names what was being copied and, on Linux, the tools a copy needs (macOS and Windows ship theirs). */
+function copyFailureText(what: "id" | "title"): string {
+  const tools = process.platform === "linux" ? " Install wl-copy (Wayland), xclip or xsel." : "";
+  return `Could not copy the Ticket ${what} to the clipboard.${tools}`;
+}
+
 /** Runs one validated page message: every command maps to a service operation or a host action. */
 export function dispatchInbound(msg: InboundMessage, ctx: DispatchContext): void {
   const { service, webview, env, drawer, onWork } = ctx;
@@ -63,8 +69,7 @@ export function dispatchInbound(msg: InboundMessage, ctx: DispatchContext): void
       onWork(
         env.clipboard.writeText(msg.id).then(
           () => void webview.postMessage({ command: "copied", id: msg.id }),
-          () =>
-            env.notifications.show({ level: "error", message: "Could not copy the Ticket id to the clipboard.", actions: [] }),
+          () => env.notifications.show({ level: "error", message: copyFailureText(msg.what), actions: [] }),
         ),
       );
       break;

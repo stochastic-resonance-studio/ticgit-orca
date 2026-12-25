@@ -13,7 +13,7 @@ export type InboundMessage =
   | { command: "next" }
   | { command: "reloadView" } // the error state's Reload button (ticket `4e03a0`)
   | { command: "focus" } // the page regained focus (bridge.js)
-  | { command: "copyId"; id: string } // ticket `b31e9a`
+  | { command: "copyId"; id: string; what: "id" | "title" } // `id` is the text to copy, `what` names it; ticket `b31e9a`
   | { command: "history"; id: string } // ticket `6c4b6d`
   | { command: "show"; id: string }
   | { command: "closeDetail" }
@@ -81,7 +81,7 @@ export function parseInbound(raw: unknown): InboundMessage | null {
       return { command: "importLinear", team: trimmed(f.team) || null, limit };
     }
     case "copyId":
-      return id ? { command: "copyId", id } : null;
+      return id ? { command: "copyId", id, what: f.what === "title" ? "title" : "id" } : null;
     case "history": // ticket `6c4b6d`
       return id ? { command: "history", id } : null;
     case "show":
