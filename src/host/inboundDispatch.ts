@@ -1,9 +1,10 @@
 import { batchEditOp } from "../cli/batchEdit";
+import { clipboardInstallHint } from "../orca/clipboard";
 import type { TicgitService } from "../service/ticgitService";
 import { tiOperations } from "./commands";
 import type { DrawerTracker } from "./drawerTracker";
 import type { HostEnv } from "./hostEnv";
-import type { InboundMessage } from "./inbound";
+import type { CopyKind, InboundMessage } from "./inbound";
 import type { WebviewPort } from "./webviewPort";
 import { dispatchPanel, isPanelMessage } from "./panels";
 import { historyMessage, statsMessage } from "./wireState";
@@ -27,6 +28,12 @@ export interface DispatchContext {
 
 /** Asks the page to open its create form (ticket `4e03a0`). */
 export const newTicketMessage = { command: "newTicket" } as const;
+
+/** Names what was being copied and, where the user has to install them, the tools a copy needs. */
+function copyFailureText(kind: CopyKind): string {
+  const hint = clipboardInstallHint();
+  return `Could not copy the Ticket ${kind} to the clipboard.${hint && ` ${hint}`}`;
+}
 
 /** Runs one validated page message: every command maps to a service operation or a host action. */
 export function dispatchInbound(msg: InboundMessage, ctx: DispatchContext): void {
@@ -61,10 +68,9 @@ export function dispatchInbound(msg: InboundMessage, ctx: DispatchContext): void
       break;
     case "copyId": // ticket `b31e9a`; the page confirms only once the clipboard took it
       onWork(
-        env.clipboard.writeText(msg.id).then(
-          () => void webview.postMessage({ command: "copied", id: msg.id }),
-          () =>
-            env.notifications.show({ level: "error", message: "Could not copy the Ticket id to the clipboard.", actions: [] }),
+        env.clipboard.writeText(msg.text).then(
+          () => void webview.postMessage({ command: "copied", id: msg.text }),
+          () => env.notifications.show({ level: "error", message: copyFailureText(msg.kind), actions: [] }),
         ),
       );
       break;

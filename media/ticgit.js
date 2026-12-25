@@ -13,14 +13,15 @@
     tip._t = setTimeout(function () { tip.classList.remove('show'); }, 1200);
   }
   // --- copy-id:begin ---
-  // Copies the id behind a `.copyid` badge and remembers the badge for the 'copied' toast.
+  // Copies the id or title behind a `.copyid` badge and remembers the badge for the 'copied' toast.
   // Ticket `00aa36`: the detail's id badge (`.copyid-click`) copies on a single click; the
   // badges inside rows and cards stay double-click so a single click still opens the ticket.
   function copyIdFrom(badge) {
-    var id = badge && badge.getAttribute('data-copy');
-    if (!id) return false;
+    var text = badge && badge.getAttribute('data-copy');
+    if (!text) return false;
     copyAnchor = badge;
-    post({ command: 'copyId', id: id });
+    // The host names the kind when the copy fails.
+    post({ command: 'copyId', text: text, kind: badge.getAttribute('data-copy-kind') || 'id' });
     return true;
   }
   function copiesOnClick(badge) { return !!(badge.classList && badge.classList.contains('copyid-click')); }
@@ -1644,7 +1645,7 @@
              '<div class="b">' + esc(c.text || '') + '</div></div>';
     }).join('');
     d.innerHTML =
-      '<div class="d-head"><h2 class="copyid copyid-click" title="Click to copy title" data-copy="' + esc(t.title) + '">' + esc(t.title) + '</h2>' +
+      '<div class="d-head"><h2 class="copyid copyid-click" title="Click to copy title" data-copy-kind="title" data-copy="' + esc(t.title) + '">' + esc(t.title) + '</h2>' +
         '<div class="meta">' + chip(t.state) +
           '<span class="kv">id <b class="copyid copyid-click" title="Click to copy id" data-copy="' + esc(t.id) + '">#' + esc(idShort) + '</b></span>' +
           '<span class="kv">assignee <b>' + esc(t.assigned || '—') + '</b></span>' +

@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 import { parseHistory } from "../src/cli/types";
 import { createHarness } from "./support/harness";
 import { ok, type Invocation, type Reply } from "./support/fakeCommandRunner";
@@ -62,7 +62,7 @@ describe("copyId acknowledgement", () => {
   it("posts copied once the clipboard took the id", async () => {
     const h = createHarness({ script });
 
-    await h.send({ command: "copyId", id: "abc" });
+    await h.send({ command: "copyId", text: "abc" });
 
     expect(h.posted.filter((m) => m.command === "copied")).toEqual([{ command: "copied", id: "abc" }]);
   });
@@ -70,10 +70,47 @@ describe("copyId acknowledgement", () => {
   it("posts no confirmation and shows an error when the clipboard rejects", async () => {
     const h = createHarness({ script, clipboardFails: true });
 
-    await h.send({ command: "copyId", id: "abc" });
+    await h.send({ command: "copyId", text: "abc" });
 
     expect(h.posted.filter((m) => m.command === "copied")).toEqual([]);
     expect(h.notifications()).toMatchObject([{ level: "error", message: expect.stringContaining("copy") }]);
+  });
+});
+
+describe("copy failure text", () => {
+  const platform = process.platform;
+  const onPlatform = (value: NodeJS.Platform) => Object.defineProperty(process, "platform", { value });
+  afterEach(() => void onPlatform(platform));
+
+  const failureText = async (message: Record<string, unknown>) => {
+    const h = createHarness({ script, clipboardFails: true });
+    await h.send({ command: "copyId", ...message });
+    return h.notifications().map((n) => n.message);
+  };
+  const idText = "Could not copy the Ticket id to the clipboard.";
+  const titleText = "Could not copy the Ticket title to the clipboard.";
+  const tools = " Install wl-copy (Wayland), xclip or xsel.";
+
+  // FreeBSD stands for the other platforms that get the Linux tools.
+  it.each(["linux", "freebsd"] as const)("names what was being copied, and the tools to install, on %s", async (value) => {
+    onPlatform(value);
+
+    expect(await failureText({ text: "abc", kind: "id" })).toEqual([idText + tools]);
+    expect(await failureText({ text: "Fix login", kind: "title" })).toEqual([titleText + tools]);
+  });
+
+  it.each(["darwin", "win32"] as const)("names no tools on %s", async (value) => {
+    onPlatform(value);
+
+    expect(await failureText({ text: "abc", kind: "id" })).toEqual([idText]);
+    expect(await failureText({ text: "Fix login", kind: "title" })).toEqual([titleText]);
+  });
+
+  it("takes a missing or unknown `kind` as an id copy", async () => {
+    onPlatform("darwin");
+
+    expect(await failureText({ text: "abc" })).toEqual([idText]);
+    expect(await failureText({ text: "abc", kind: "milestone" })).toEqual([idText]);
   });
 });
 
