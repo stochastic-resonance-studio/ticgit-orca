@@ -38,15 +38,19 @@ export function attachBridge(port: WebviewPort, { service, env, onWork, takeNewT
 
   // The state this page last got, so an identical one is not posted again: a large state costs many
   // Orca posts (ticket `ceb11b`). `loading` does not count, as the page never reads it.
-  let lastPosted: { key: string } | null = null;
+  let lastPosted: { key: string; skipped: boolean } | null = null;
   const push = () => {
     const message = stateMessage(service.state);
     const key = JSON.stringify({ ...message.state, loading: undefined });
-    if (key === lastPosted?.key) return;
-    const mine = (lastPosted = { key });
+    if (key === lastPosted?.key) {
+      lastPosted.skipped = true;
+      return;
+    }
+    const mine = (lastPosted = { key, skipped: false });
     void webview.postMessage(message).then((delivered) => {
-      // Not delivered: let the next push send it, unless a newer state went out meanwhile.
-      if (!delivered && lastPosted === mine) lastPosted = null;
+      if (delivered || lastPosted !== mine) return; // it arrived, or a newer state went out meanwhile
+      lastPosted = null; // the next push sends it; one skipped while this post was in flight is due now
+      if (mine.skipped) push();
     });
   };
   /** Posts the current state even if it equals the last one: the page is new or lost it. */

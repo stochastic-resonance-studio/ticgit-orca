@@ -164,6 +164,20 @@ describe("a state that did not reach the page is posted again (ticket ceb11b)", 
     expect(b.errors()).toEqual(["x", "x"]);
   });
 
+  it("posts it again when the same state was pushed while the failing post was in flight", async () => {
+    const b = bridge();
+    let fail = (_ok: boolean) => {};
+    b.replies.push(new Promise((resolve) => (fail = resolve)));
+
+    await b.push("x");
+    await b.push("x");
+    expect(b.errors()).toEqual(["x"]);
+    fail(false);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    expect(b.errors()).toEqual(["x", "x"]);
+  });
+
   it("keeps a newer posted state when an older post fails late", async () => {
     const b = bridge();
     let failOld = (_ok: boolean) => {};
