@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const js = readFileSync(new URL("../media/orca-bridge.js", import.meta.url), "utf8");
 
 const TIMEOUT_MS = 10_000;
-const REFRESH = { command: "refresh" };
+const RESEND = { command: "resend" };
 
 interface Chunk {
   id: number;
@@ -71,7 +71,7 @@ describe("chunked messages in the page (ticket 783a5e)", () => {
     expect(page.sent).toEqual([]);
   });
 
-  it("asks for a refresh and frees the parts when a chunk never arrives", () => {
+  it("asks for the state again and frees the parts when a chunk never arrives", () => {
     const page = load();
     const [a, b, c] = chunksOf(1, { command: "state", state: {} }) as [Chunk, Chunk, Chunk];
 
@@ -80,7 +80,7 @@ describe("chunked messages in the page (ticket 783a5e)", () => {
     expect(page.sent).toEqual([]);
     vi.advanceTimersByTime(1);
 
-    expect(page.sent).toEqual([REFRESH]);
+    expect(page.sent).toEqual([RESEND]);
     expect(vi.getTimerCount()).toBe(0);
     // Were the first parts still held, the missing one would complete the message.
     page.chunk(b);
@@ -113,10 +113,10 @@ describe("chunked messages in the page (ticket 783a5e)", () => {
     expect(page.delivered).toEqual([message]);
     vi.advanceTimersByTime(TIMEOUT_MS);
 
-    expect(page.sent).toEqual([REFRESH]);
+    expect(page.sent).toEqual([RESEND]);
   });
 
-  it("sends at most 3 refreshes in a row; a complete chunked message resets the count", () => {
+  it("sends at most 3 resends in a row; a complete chunked message resets the count", () => {
     const page = load();
     let id = 0;
     const lose = () => {
@@ -125,7 +125,7 @@ describe("chunked messages in the page (ticket 783a5e)", () => {
     };
 
     for (let i = 0; i < 5; i++) lose();
-    expect(page.sent).toEqual([REFRESH, REFRESH, REFRESH]);
+    expect(page.sent).toEqual([RESEND, RESEND, RESEND]);
     expect(vi.getTimerCount()).toBe(0);
 
     page.chunk(...chunksOf(++id, { command: "state", state: {} }));

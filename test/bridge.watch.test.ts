@@ -176,15 +176,18 @@ describe("live refresh watcher (ticket e05235)", () => {
     });
 
     it("posts the refreshed state to the page", async () => {
-      const h = createHarness({ root: "/work/repo", script: scriptWith() });
+      let list = listJson;
+      const h = createHarness({ root: "/work/repo", script: (inv) => (inv.args[0] === "list" ? ok(list) : scriptWith()(inv)) });
       await h.send({ command: "ready" });
       h.posted.length = 0;
 
+      list = JSON.stringify(JSON.parse(listJson).slice(0, 1));
       h.watchers.fire("/work/repo/.git");
       await vi.advanceTimersByTimeAsync(400);
       await h.idle();
 
-      expect(h.stateMessages().map((s) => s.loading)).toEqual([true, false]);
+      // One post: starting the load changes nothing the page shows (ticket ceb11b).
+      expect(h.stateMessages().map((s) => [s.loading, s.tickets.length])).toEqual([[false, 1]]);
     });
 
     it("refreshes once per burst when bursts are far apart", async () => {

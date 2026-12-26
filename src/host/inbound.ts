@@ -13,6 +13,7 @@ export type CopyKind = "id" | "title";
 export type InboundMessage =
   | { command: "ready" } // page booted
   | { command: "refresh" }
+  | { command: "resend" } // the page lost a chunk (orca-bridge.js, ticket `ceb11b`)
   | { command: "next" }
   | { command: "reloadView" } // the error state's Reload button (ticket `4e03a0`)
   | { command: "focus" } // the page regained focus (bridge.js)
@@ -64,6 +65,7 @@ export function parseInbound(raw: unknown): InboundMessage | null {
   switch (f.command) {
     case "ready":
     case "refresh":
+    case "resend":
     case "next":
     case "reloadView":
     case "focus":
