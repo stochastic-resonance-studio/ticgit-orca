@@ -18,16 +18,17 @@
   orca.plugin.on('ticgit.out', deliver);
   // Orca drops posts past 200 per 10 s without telling the host, so a chunk can be lost. Give up on
   // a message 10 s after its last chunk (Orca's rate window) and ask for the state again, at most 3
-  // times in a row so that a state that never gets through does not loop (ticket `783a5e`).
+  // times in a row so that a state that never gets through does not loop (ticket `783a5e`). It asks
+  // with `resend`, as the host answers a `refresh` only when the state changed (ticket `ceb11b`).
   var CHUNK_TIMEOUT_MS = 10000;
-  var MAX_REFRESHES = 3;
+  var MAX_RESENDS = 3;
   var parts = {};
-  var refreshes = 0;
+  var resends = 0;
   function abandon(id) {
     delete parts[id];
-    if (refreshes >= MAX_REFRESHES) return;
-    refreshes++;
-    send({ command: 'refresh' });
+    if (resends >= MAX_RESENDS) return;
+    resends++;
+    send({ command: 'resend' });
   }
   orca.plugin.on('ticgit.chunk', function (c) {
     var p = (parts[c.id] = parts[c.id] || { got: 0, list: [], timer: 0 });
@@ -38,7 +39,7 @@
       return;
     }
     delete parts[c.id];
-    refreshes = 0;
+    resends = 0;
     deliver(JSON.parse(p.list.join('')));
   });
 

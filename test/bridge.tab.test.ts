@@ -25,16 +25,19 @@ describe("the sidebar and the editor tab share one host (SPEC-1 Placement, ticke
   });
 
   it("delivers a state change caused by one page to both", async () => {
-    const h = createHarness({ root: "/work/repo", script });
+    let list = listJson;
+    const h = createHarness({ root: "/work/repo", script: () => ok(list) });
     const tab = h.openPort();
     await h.send({ command: "ready" });
     await tab.send({ command: "ready" });
     const before = { side: h.stateMessages().length, tab: tab.stateMessages().length };
 
+    list = JSON.stringify(JSON.parse(listJson).slice(0, 1));
     await tab.send({ command: "refresh" });
 
     expect(h.stateMessages().length).toBeGreaterThan(before.side);
     expect(tab.stateMessages().length).toBeGreaterThan(before.tab);
+    expect(tickets(h.lastState())).toEqual([ID]);
     expect(tickets(tab.stateMessages().at(-1))).toEqual(tickets(h.lastState()));
   });
 

@@ -19,6 +19,8 @@ export interface DispatchContext {
   onWork: (p: Promise<unknown>) => void;
   /** Re-delivers settings and current state, as a booting page needs them. */
   pushInitial: () => void;
+  /** Posts the current state even if the page was already sent it (ticket `ceb11b`). */
+  resendState: () => void;
   refreshOnFocus: () => void;
   /** Consumes a New Ticket command issued before this page existed (ticket `4e03a0`); true at most once. */
   takeNewTicketRequest: () => boolean;
@@ -54,6 +56,10 @@ export function dispatchInbound(msg: InboundMessage, ctx: DispatchContext): void
       break;
     }
     case "refresh":
+      onWork(service.refresh());
+      break;
+    case "resend": // the page lost part of a message, maybe the state (ticket `ceb11b`)
+      ctx.resendState();
       onWork(service.refresh());
       break;
     case "next":

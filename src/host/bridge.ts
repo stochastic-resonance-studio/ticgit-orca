@@ -22,7 +22,7 @@ export interface BridgeDeps {
 
 /**
  * Connects one webview to the host service: maps inbound page messages to
- * service operations and mirrors every state change back as a `state` message.
+ * service operations and mirrors every change of what the page shows back as a `state` message.
  */
 export function attachBridge(port: WebviewPort, { service, env, onWork, takeNewTicketRequest, takeGotoRequest, onNext }: BridgeDeps) {
   // Once disposed (view or editor tab closed) nothing more is posted, even by work still in flight.
@@ -35,7 +35,30 @@ export function attachBridge(port: WebviewPort, { service, env, onWork, takeNewT
 
   const drawer = createDrawerTracker(service, post, onWork);
   const config = createConfigPusher(env.config, post);
-  const push = () => post(stateMessage(service.state));
+
+  // The state this page last got, so an identical one is not posted again: a large state costs many
+  // Orca posts (ticket `ceb11b`). `loading` does not count, as the page never reads it.
+  let lastPosted: { key: string; skipped: boolean } | null = null;
+  const push = () => {
+    const message = stateMessage(service.state);
+    const key = JSON.stringify({ ...message.state, loading: undefined });
+    if (key === lastPosted?.key) {
+      lastPosted.skipped = true;
+      return;
+    }
+    const mine = (lastPosted = { key, skipped: false });
+    void webview.postMessage(message).then((delivered) => {
+      if (delivered || lastPosted !== mine) return; // it arrived, or a newer state went out meanwhile
+      lastPosted = null; // the next push sends it; one skipped while this post was in flight is due now
+      if (mine.skipped) push();
+    });
+  };
+  /** Posts the current state even if it equals the last one: the page is new or lost it. */
+  const resendState = () => {
+    lastPosted = null;
+    push();
+  };
+
   const changes = service.onDidChange(() => {
     push();
     drawer.onStateChange();
@@ -56,8 +79,9 @@ export function attachBridge(port: WebviewPort, { service, env, onWork, takeNewT
     onWork,
     pushInitial() {
       config.resend();
-      push();
+      resendState();
     },
+    resendState,
     refreshOnFocus,
     takeNewTicketRequest,
     takeGotoRequest,
