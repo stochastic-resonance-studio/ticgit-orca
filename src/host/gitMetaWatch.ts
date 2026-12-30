@@ -118,7 +118,7 @@ export function createGitMetaWatch(deps: GitMetaWatchDeps) {
  * shared); for a plain repository and a submodule the two are the same. Null when git
  * cannot say (not a repository, `git` missing).
  */
-async function gitDir(runner: CommandRunner, root: string): Promise<string | null> {
+export async function gitDir(runner: CommandRunner, root: string): Promise<string | null> {
   try {
     const { exitCode, stdout } = await runner.run("git", ["rev-parse", "--git-dir", "--git-common-dir"], root);
     if (exitCode !== 0) return null;

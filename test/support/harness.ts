@@ -33,6 +33,8 @@ export interface HarnessOptions {
   initialized?: boolean | ((root: string) => boolean);
   /** What the Root's marker says (CONTEXT.md: Managed Root; default none). Asked on every operation. */
   marker?: (root: string) => MarkerReading | Promise<MarkerReading>;
+  /** The git common dir a Root's open request lives in (default: the Root itself, so none is shared). */
+  commonDir?: (root: string) => string;
   /** No webview is attached at first (sidebar never opened); `showView()` attaches it. */
   hidden?: boolean;
   script: (inv: Invocation) => ScriptReply;
@@ -70,6 +72,9 @@ function assemble<R extends CommandRunner>(opts: HarnessOptions, runner: R) {
   const trust = createFakeTrust(opts.trusted ?? true);
   let trustManagerOpened = 0;
   const watchers: Array<{ dir: string; pattern: string; disposed: boolean; fire: () => void }> = [];
+  const requests = new Map<string, string>();
+  const requestListeners = new Map<() => void, string>();
+  const commonDir = opts.commonDir ?? ((root: string) => root);
   const executables = opts.executables ?? [DEFAULT_TI];
   let statusBarText: string | null = null;
   let settings: Record<string, unknown> = { ...opts.settings };
@@ -101,6 +106,18 @@ function assemble<R extends CommandRunner>(opts: HarnessOptions, runner: R) {
       const watcher = { dir, pattern, disposed: false, fire: onEvent };
       watchers.push(watcher);
       return { dispose: () => void (watcher.disposed = true) };
+    },
+    openRequestFile: async (root) => {
+      const dir = commonDir(root);
+      return {
+        read: async () => requests.get(dir) ?? null,
+        remove: async (text) => void (requests.get(dir) === text && requests.delete(dir)),
+        watch: (onEvent) => {
+          const listener = () => onEvent();
+          requestListeners.set(listener, dir);
+          return { dispose: () => void requestListeners.delete(listener) };
+        },
+      };
     },
     system: {
       pathDirs: () => opts.pathDirs ?? [DEFAULT_BIN_DIR],
@@ -178,6 +195,18 @@ function assemble<R extends CommandRunner>(opts: HarnessOptions, runner: R) {
         if (!w) throw new Error(`no active watcher on ${dir}`);
         w.fire();
       },
+    },
+    /** The open request file of a Root's repository, as another plugin sees it. */
+    openRequest: {
+      /** Write the file, tell whoever watches it, then let async work settle. */
+      async write(root: string, text: string) {
+        requests.set(commonDir(root), text);
+        [...requestListeners].filter(([, dir]) => dir === commonDir(root)).forEach(([listener]) => listener());
+        await host.idle();
+      },
+      text: (root: string) => requests.get(commonDir(root)) ?? null,
+      /** The common dirs watched now. */
+      watched: () => [...requestListeners.values()],
     },
     /** The view is shown or hidden (sidebar switch, tab change), then async work settles. */
     async setVisible(visible: boolean) {

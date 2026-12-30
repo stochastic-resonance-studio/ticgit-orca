@@ -1,12 +1,14 @@
 import { watch } from "node:fs";
-import { access, constants, stat } from "node:fs/promises";
+import { access, constants, readFile, rm, stat } from "node:fs/promises";
 import { homedir } from "node:os";
-import { delimiter, matchesGlob } from "node:path";
+import { delimiter, join, matchesGlob } from "node:path";
 import type { OrcaWorkerApi } from "orca/worker";
 import type { SystemProbe } from "../cli/binaryLocator";
+import { RealCommandRunner } from "../cli/commandRunner";
 import { isInitialized } from "../cli/initialized";
 import { readMarker } from "../cli/managedMarker";
-import type { HostEnv, Notifications } from "../host/hostEnv";
+import { gitDir } from "../host/gitMetaWatch";
+import type { HostEnv, Notifications, OpenRequestFile } from "../host/hostEnv";
 import type { WebviewPort } from "../host/webviewPort";
 import { writeClipboard } from "./clipboard";
 
@@ -109,6 +111,7 @@ export async function createOrcaHostEnv(orca: OrcaWorkerApi, panel: ReturnType<t
     notifications: createNotifications(orca, panel),
     config,
     watchGitDir,
+    openRequestFile,
     initialized: isInitialized,
     marker: readMarker,
     system: createSystemProbe(),
@@ -195,6 +198,52 @@ function watchGitDir(dir: string, pattern: string, onEvent: () => void): { dispo
     return { dispose: () => watcher.close() };
   } catch {
     return { dispose() {} }; // no such dir: the view still refreshes on focus
+  }
+}
+
+/**
+ * The open request file over `node:fs`. Two flat watchers, not a recursive one on the git dir, which
+ * would cover every folder under `objects/`; the outer one is for a `ticgit-ui` folder made later.
+ */
+export async function openRequestFile(root: string): Promise<OpenRequestFile | null> {
+  const commonDir = await gitDir(new RealCommandRunner(), root);
+  if (commonDir === null) return null;
+  const dir = join(commonDir, "ticgit-ui");
+  const path = join(dir, "open.json");
+  const read = () => readFile(path, "utf8").catch(() => null);
+  return {
+    read,
+    async remove(text) {
+      if ((await read()) === text) await rm(path, { force: true }).catch(() => {});
+    },
+    watch(onEvent) {
+      const watchInner = () => watchFlat(dir, "open.json", onEvent);
+      let inner = watchInner();
+      const outer = watchFlat(commonDir, "ticgit-ui", () => {
+        inner.dispose();
+        inner = watchInner();
+        onEvent(); // the file may have come with the folder, before the watcher
+      });
+      return {
+        dispose() {
+          outer.dispose();
+          inner.dispose();
+        },
+      };
+    },
+  };
+}
+
+/** Watches one entry of a folder; does nothing when the folder is missing. */
+function watchFlat(dir: string, name: string, onEvent: () => void): { dispose(): void } {
+  try {
+    const watcher = watch(dir, (_event, file) => {
+      if (file === null || file === name) onEvent();
+    });
+    watcher.on("error", () => watcher.close());
+    return { dispose: () => watcher.close() };
+  } catch {
+    return { dispose() {} };
   }
 }
 
