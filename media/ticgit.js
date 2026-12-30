@@ -106,6 +106,12 @@
     }
     return out.join('');
   }
+  // A comment in the detail. Its text is untrusted like a description, so it takes the same
+  // escaping renderer, and the `desc` class for the same Markdown styles (ticket `a883f8`).
+  function commentHtml(c) {
+    return '<div class="cmt"><div class="h"><b>' + esc(c.author || '') + '</b></div>' +
+           '<div class="b desc">' + mdish(c.text || '') + '</div></div>';
+  }
   // --- markdown:end ---
   // --- dates:begin ---
   // Relative age of an ISO-8601 timestamp (ti emits UTC). null for empty or unparseable input so
@@ -1640,10 +1646,7 @@
     }
     var idShort = String(t.id || '').slice(0, 8);
     var tags = (t.tags || []).map(function (x) { return '<span class="tag">' + esc(x) + '</span>'; }).join('');
-    var cmts = (t.comments || []).map(function (c) {
-      return '<div class="cmt"><div class="h"><b>' + esc(c.author || '') + '</b></div>' +
-             '<div class="b">' + esc(c.text || '') + '</div></div>';
-    }).join('');
+    var cmts = (t.comments || []).map(commentHtml).join('');
     d.innerHTML =
       '<div class="d-head"><h2 class="copyid copyid-click" title="Click to copy title" data-copy-kind="title" data-copy="' + esc(t.title) + '">' + esc(t.title) + '</h2>' +
         '<div class="meta">' + chip(t.state) +

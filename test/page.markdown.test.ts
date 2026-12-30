@@ -71,3 +71,43 @@ describe("page Markdown descriptions (ticket c5af65: stories 11 to 13)", () => {
     expect(esc('<&>"')).toBe("&lt;&amp;&gt;&quot;");
   });
 });
+
+describe("page Markdown comments (ticket a883f8)", () => {
+  type Comment = { author?: string; text?: string };
+  const commentHtml = (c: Comment): string =>
+    (new Function(`${block}\nreturn commentHtml;`)() as (c: Comment) => string)(c);
+
+  it("formats bold text and code spans, and leaves the author line as it was", () => {
+    expect(commentHtml({ author: "ada@x.test", text: "**done**, see `ti show`" })).toBe(
+      '<div class="cmt"><div class="h"><b>ada@x.test</b></div>' +
+        '<div class="b desc"><p><strong>done</strong>, see <code>ti show</code></p></div></div>',
+    );
+  });
+
+  it("formats a list, a fenced code block and a heading as a description does", () => {
+    const text = "# Result\n- **one**\n- `two`\n\n```ts\nconst a = 1;\n  a < 2;\n```";
+    const html = commentHtml({ author: "ada", text });
+    expect(html).toContain('<h3 class="md-h">Result</h3>');
+    expect(html).toContain("<ul><li><strong>one</strong></li><li><code>two</code></li></ul>");
+    expect(html).toContain('<pre class="md-pre"><code>const a = 1;\n  a &lt; 2;</code></pre>');
+    expect(html).toContain(mdish(text));
+  });
+
+  it("shows HTML in the text and in the author as text", () => {
+    const html = commentHtml({ author: "<i>eve</i>", text: '<img src=x onerror="alert(1)">\n\n`<b>x</b>`' });
+    expect(html).not.toContain("<img");
+    expect(html).not.toContain("<i>");
+    expect(html).not.toContain("<b>x");
+    expect(html).toContain("&lt;img src=x onerror=&quot;alert(1)&quot;&gt;");
+    expect(html).toContain("<code>&lt;b&gt;x&lt;/b&gt;</code>");
+    expect(html).toContain("<b>&lt;i&gt;eve&lt;/i&gt;</b>");
+  });
+
+  it("keeps the line breaks of plain lines", () => {
+    expect(commentHtml({ author: "ada", text: "one\ntwo\n\nthree" })).toContain("<p>one<br>two</p><p>three</p>");
+  });
+
+  it("renders a comment with no author or text as empty", () => {
+    expect(commentHtml({})).toBe('<div class="cmt"><div class="h"><b></b></div><div class="b desc"></div></div>');
+  });
+});

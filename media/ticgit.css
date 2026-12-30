@@ -146,6 +146,7 @@ body.resizing { cursor:col-resize; user-select:none; }
 .cmt .h { display:flex; justify-content:space-between; font-size:10.5px; color:var(--faint); margin-bottom:3px; }
 .cmt .h b { color:var(--fg); font-weight:600; }
 .cmt .b { font-size:12px; }
+.cmt .b > :last-child { margin-bottom:0; }
 .history { margin-top:16px; }
 .hist-list { display:flex; flex-direction:column; gap:3px; }
 .hist-entry { display:flex; flex-wrap:wrap; align-items:baseline; gap:6px; font-size:11px;
