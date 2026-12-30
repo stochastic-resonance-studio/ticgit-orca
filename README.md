@@ -44,6 +44,7 @@ Vocabulary (Ticket, State, Status, Root) is in [`CONTEXT.md`](CONTEXT.md).
 - Orca 1.4.291 or newer.
 - The `ti` CLI (`ti --version`). The plugin looks for it in the **Path to ti** setting, then on `PATH`, then in common install directories such as `~/.cargo/bin`.
 - Optional: `gh`, only for **Import from GitHub**.
+- Optional: a clipboard tool, only for click-to-copy of a ticket's id and title; nothing else needs one. On Linux, install one of `wl-copy` (Wayland), `xclip` or `xsel`; the plugin tries them in that order. macOS (`pbcopy`) and Windows (`clip`) ship theirs.
 - To develop: Node.js 22+ and pnpm (`corepack enable`).
 
 ## Managed repositories
