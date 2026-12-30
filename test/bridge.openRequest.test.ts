@@ -118,6 +118,40 @@ describe("open request", () => {
       expect(gotos(h)).toEqual([OTHER]);
     });
 
+    it("finds a Ticket created during a load that had already listed the Tickets", async () => {
+      let lists = 0;
+      let release = () => {};
+      let started = () => {};
+      const loading = new Promise<void>((resolve) => (started = resolve));
+      const h = harness({
+        script: (inv) => {
+          if (inv.args[0] !== "list") return script(inv);
+          if (++lists !== 2) return ok(lists === 1 ? JSON.stringify([FIRST]) : listJson);
+          started();
+          return new Promise((resolve) => (release = () => resolve(ok(JSON.stringify([FIRST])))));
+        },
+      });
+      await h.send({ command: "ready" });
+      const refreshed = h.send({ command: "refresh" });
+      await loading;
+
+      await h.openRequest.write("/repo", request(OTHER));
+      release();
+      await refreshed;
+      await h.idle();
+
+      expect(gotos(h)).toEqual([OTHER]);
+    });
+
+    it("counts until it is 60 seconds old", async () => {
+      const h = harness();
+      await h.send({ command: "ready" });
+
+      await h.openRequest.write("/repo", request(ID, 59));
+
+      expect(gotos(h)).toEqual([ID]);
+    });
+
     it("runs only reads", async () => {
       const h = harness({ settings: { watchGitMeta: false } });
       await h.send({ command: "ready" });
@@ -164,6 +198,18 @@ describe("open request", () => {
       expect(gotos(h)).toEqual([]);
       expect(h.openRequest.text("/repo")).toBe(text);
       expect(h.notifications()).toEqual([]);
+    });
+
+    it("ignores a request that grew old while the panel was closed", async () => {
+      const h = harness();
+      await h.send({ command: "ready" });
+      await h.openRequest.write("/repo", request(ID)); // no page is there to answer
+      h.posted.length = 0;
+      vi.setSystemTime(NOW + 60_000);
+
+      await h.send({ command: "ready" });
+
+      expect(gotos(h)).toEqual([]);
     });
 
     it("ignores a prefix that two Tickets share", async () => {

@@ -61,19 +61,26 @@ interface Armed {
  */
 export function createOpenRequests({ env, service, goto, onWork }: OpenRequestDeps) {
   let armed: Armed | null = null;
+  let reloadOwed = false;
   let sent: { id: string; text: string; file: OpenRequestFile; answered: boolean } | null = null;
 
   const check = async (reloadIfUnknown: boolean): Promise<void> => {
     const target = armed;
     const file = await target?.file;
     const text = await file?.read();
-    // While a load runs the Tickets may be stale; its end checks again.
-    if (!file || !text || armed !== target || service.state.loading || text === sent?.text) return;
+    if (!file || !text || armed !== target || text === sent?.text) return;
+    if (service.state.loading) {
+      // The end of the load checks again, but it may have listed the Tickets before this one existed.
+      reloadOwed ||= reloadIfUnknown;
+      return;
+    }
+    const mayReload = reloadIfUnknown || reloadOwed;
+    reloadOwed = false;
     const request = parseOpenRequest(text);
     if (!request || Math.abs(Date.now() - request.at) >= MAX_AGE_MS) return;
     const id = resolveTicket(request.ticket, service.state.tickets);
     if (id === null) {
-      if (reloadIfUnknown) await service.refresh(); // it may have been created since the last load
+      if (mayReload) await service.refresh(); // it may have been created since the last load
       return;
     }
     sent = { id, text, file, answered: false };
