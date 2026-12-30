@@ -21,6 +21,16 @@ export interface WorkspaceTrust {
   onDidGrant(listener: () => void): { dispose(): void };
 }
 
+/** `<git common dir>/ticgit-ui/open.json`, where another plugin asks for a Ticket (docs/open-request.md). */
+export interface OpenRequestFile {
+  /** The raw text; null when there is no request. */
+  read(): Promise<string | null>;
+  /** Deletes the request, unless a newer one has replaced `text`. */
+  remove(text: string): Promise<void>;
+  /** `onEvent` fires when the file may have changed. Dispose to stop watching. */
+  watch(onEvent: () => void): { dispose(): void };
+}
+
 /** The slice of the `vscode` surface the host needs; faked in tests. */
 export interface HostEnv {
   git: GitRoots;
@@ -40,6 +50,8 @@ export interface HostEnv {
    * relative to `dir`; `onEvent` fires for every create, change or delete. Dispose to stop watching.
    */
   watchGitDir(dir: string, pattern: string, onEvent: () => void): { dispose(): void };
+  /** The open request file of a Root's repository, shared by its worktrees; null when git cannot locate the repository. */
+  openRequestFile(root: string): Promise<OpenRequestFile | null>;
   /** The status bar item: `show(text)` sets it, `show(null)` hides it. Clicking it toggles the TicGit view. */
   statusBar: { show(text: string | null): void };
   notifications: Notifications;

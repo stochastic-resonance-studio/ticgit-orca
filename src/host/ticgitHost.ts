@@ -5,6 +5,7 @@ import { attachBridge, newTicketMessage } from "./bridge";
 import { tiOperations, type HostCommand } from "./commands";
 import { createGitMetaWatch } from "./gitMetaWatch";
 import type { HostEnv } from "./hostEnv";
+import { createOpenRequests } from "./openRequest";
 import { statusText } from "./statusText";
 import type { WebviewPort } from "./webviewPort";
 
@@ -51,6 +52,8 @@ export function createTicgitHost(deps: HostDeps) {
   const ports = new Set<WebviewPort>();
   let newTicketPending = false;
   let gotoPendingId: string | null = null;
+  const postGoto = (id: string) => ports.forEach((p) => void p.postMessage({ command: "goto", id }));
+  const openRequests = createOpenRequests({ env: deps.env, service, goto: postGoto, onWork: (p) => void pending.push(p) });
   const settingWatch = deps.env.config.onDidChange(watch.sync);
 
   const track = (work: Promise<void>): Promise<void> => {
@@ -64,7 +67,7 @@ export function createTicgitHost(deps: HostDeps) {
       if (ports.size === 0) {
         gotoPendingId = picked.id;
       } else {
-        ports.forEach((p) => void p.postMessage({ command: "goto", id: picked.id }));
+        postGoto(picked.id);
       }
     }
   };
@@ -117,6 +120,7 @@ export function createTicgitHost(deps: HostDeps) {
           return id;
         },
         onNext: runNext,
+        onPageMessage: openRequests.onPageMessage,
       });
       return {
         dispose() {
@@ -131,6 +135,7 @@ export function createTicgitHost(deps: HostDeps) {
       trustWatch.dispose();
       stateWatch.dispose();
       settingWatch.dispose();
+      openRequests.dispose();
       watch.dispose();
     },
     /** Resolves once all work started by webview messages has finished (tests). */

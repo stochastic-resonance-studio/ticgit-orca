@@ -3,7 +3,7 @@ import type { WebviewPort } from "./webviewPort";
 import { createConfigPusher } from "./configPusher";
 import { createDrawerTracker } from "./drawerTracker";
 import type { HostEnv } from "./hostEnv";
-import { parseInbound } from "./inbound";
+import { parseInbound, type InboundMessage } from "./inbound";
 import { dispatchInbound } from "./inboundDispatch";
 import { stateMessage } from "./wireState";
 
@@ -18,13 +18,15 @@ export interface BridgeDeps {
   takeNewTicketRequest: () => boolean;
   takeGotoRequest: () => string | null;
   onNext: () => Promise<void>;
+  /** Sees every valid page message before it is dispatched. */
+  onPageMessage: (msg: InboundMessage) => void;
 }
 
 /**
  * Connects one webview to the host service: maps inbound page messages to
  * service operations and mirrors every state change back as a `state` message.
  */
-export function attachBridge(port: WebviewPort, { service, env, onWork, takeNewTicketRequest, takeGotoRequest, onNext }: BridgeDeps) {
+export function attachBridge(port: WebviewPort, { service, env, onWork, takeNewTicketRequest, takeGotoRequest, onNext, onPageMessage }: BridgeDeps) {
   // Once disposed (view or editor tab closed) nothing more is posted, even by work still in flight.
   let disposed = false;
   const webview: WebviewPort = {
@@ -65,7 +67,9 @@ export function attachBridge(port: WebviewPort, { service, env, onWork, takeNewT
   };
   const inbound = webview.onDidReceiveMessage((raw) => {
     const msg = parseInbound(raw);
-    if (msg) dispatchInbound(msg, context);
+    if (!msg) return;
+    onPageMessage(msg);
+    dispatchInbound(msg, context);
   });
 
   return {
