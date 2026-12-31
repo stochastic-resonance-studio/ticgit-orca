@@ -1,5 +1,20 @@
 # Changelog
 
+## v0.5.0 - 2026-12-31
+
+### Features
+
+- open the panel at the ticket another plugin asks for (ticket f61bb1)
+- format a ticket's comments as Markdown, as its description is (ticket a883f8)
+
+### Fixes
+
+- reload for a request that arrives during a load and names a newer ticket (ticket f61bb1)
+- resend a state skipped while a failing post of it was in flight (ticket ceb11b)
+- skip posting a state identical to the last one the page got (ticket ceb11b)
+- name what was being copied when a copy fails, and the Linux tools it needs
+- orca: recover when Orca drops a chunk of a large message (ticket 783a5e)
+
 ## v0.4.0 - 2026-12-25
 
 ### Features
